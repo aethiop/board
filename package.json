@@ -1,0 +1,16 @@
+{
+  "name": "board",
+  "version": "1.0.0",
+  "description": "A whiteboard without an end, for people and agents. Offline first, sealed, on GUN.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "board": "board.js" },
+  "engines": { "node": ">=24" },
+  "repository": "github:aethiop/board",
+  "scripts": {
+    "start": "node board.js",
+    "mcp": "node board.js mcp",
+    "relay": "cd relay && npx wrangler dev --local --port 4850",
+    "test": "node --test --test-force-exit --test-timeout=60000 'tests/*.test.mjs'"
+  }
+}

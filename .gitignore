@@ -1,0 +1,11 @@
+node_modules
+dist
+relay/out
+.wrangler
+.vercel
+.DS_Store
+.env*
+key.json
+key.html
+*.sqlite*
+own
