@@ -628,8 +628,8 @@ function Desk({ at, under, lifted }) {
         words = i && (await (await i.getType('text/plain')).text()).trim()
       if (words) news(put(words, p && { ...p, sure: true }, plainly(words)))
       else ui.say('There is nothing to paste')
-    } catch {
-      ui.say('There is nothing to paste')
+    } catch (e) {
+      ui.say(e.name === 'NotAllowedError' ? 'You can also hold where you write, and paste' : 'There is nothing to paste')
     }
   }
   /** With a finger words are only words, with nothing under them, if they are not a whole page. */

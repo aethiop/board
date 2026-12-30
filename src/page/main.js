@@ -89,6 +89,31 @@ const room = () => {
   if (scrollY && vv.height > innerHeight - 80) scrollTo(0, 0)
 }
 
+/**
+ * From the second time on the page opens without any connection. Something newer is fetched behind one's back, and taken where nobody
+ * sees it: when one has only just come and touched nothing, or when one has gone somewhere else for a moment. Never while somebody writes.
+ */
+const newest = async invited => {
+  const sw = navigator.serviceWorker,
+    before = sw.controller,
+    of = await sw.register('/sw.js'),
+    here = { newer: false, touched: !!invited }
+  const anew = () => {
+    if (here.newer && !document.querySelector('.draft, .ProseMirror-focused, input:focus')) location.reload()
+  }
+  for (const what of ['pointerdown', 'keydown', 'wheel'])
+    addEventListener(what, () => (here.touched = true), { once: true, capture: true, passive: true })
+  sw.addEventListener('controllerchange', () => {
+    here.newer = !!before
+    if (document.hidden || !here.touched) anew()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void of.update().catch(() => {})
+    // What was written last is put away first.
+    else setTimeout(() => document.hidden && anew(), 1200)
+  })
+}
+
 async function begin() {
   // A key or a link in the address is taken in and gone from there at once. What stands behind the # never went over the network.
   const given = hash.startsWith('#key=') && pairOf(decodeURIComponent(hash.slice(5))),
@@ -128,6 +153,7 @@ async function begin() {
   ])
     of.addEventListener(name, room)
   render(html`<${App} />`, document.body.appendChild(document.createElement('div')))
+  if (!own && 'serviceWorker' in navigator && isSecureContext) void newest(given || invited).catch(() => {})
 }
 
 begin().catch(e => {
@@ -138,5 +164,3 @@ begin().catch(e => {
     '<p class="sorry">The libraries could not be fetched. The first time this needs the internet.</p>',
   )
 })
-// From the second time on the page opens without any connection.
-if (!own && 'serviceWorker' in navigator && isSecureContext) void navigator.serviceWorker.register('/sw.js')
