@@ -16,9 +16,12 @@ import { socket } from './socket.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 /** What may be fetched: the page itself and nothing else of this folder. */
+const ICONS = { svg: 'image/svg+xml', png: 'image/png', json: 'application/manifest+json' }
 const typeOf = path => {
   if (path === '/style.css') return 'text/css; charset=utf-8'
   if (/^\/src\/(page\/)?[a-z]+\.js$/.test(path) && existsSync(join(ROOT, path))) return 'text/javascript; charset=utf-8'
+  const [, icon] = /^\/icons\/[a-z\d-]+\.(svg|png|json)$/.exec(path) ?? []
+  if (icon && existsSync(join(ROOT, path))) return ICONS[icon]
 }
 const file = path => inside(readFileSync(join(ROOT, path), 'utf8'))
 const PARTS = ['pub', 'priv', 'epub', 'epriv']
@@ -105,7 +108,7 @@ async function serve({ port, dir }) {
   const page = () => file('index.html').replace('<html', `<html data-peer${process.env.RELAY ? ` data-relay="${RELAY}"` : ''}`)
   const rules = (page, host) => {
     const map = /<script type="importmap">([\s\S]*?)<\/script>/.exec(page)[1]
-    return `default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-${createHash('sha256').update(map).digest('base64')}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws://${host} wss://${host} ${RELAY} ${RELAY.replace(/^http/, 'ws')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+    return `default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-${createHash('sha256').update(map).digest('base64')}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; connect-src 'self' ws://${host} wss://${host} ${RELAY} ${RELAY.replace(/^http/, 'ws')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
   }
   const server = createServer(async (q, r) => {
     const send = (status, type, what, more = {}) => {
@@ -129,7 +132,7 @@ async function serve({ port, dir }) {
           const p = page()
           return send(200, 'text/html; charset=utf-8', p, { 'content-security-policy': rules(p, q.headers.host) })
         }
-        if (typeOf(path)) return send(200, typeOf(path), file(path))
+        if (typeOf(path)) return send(200, typeOf(path), path.startsWith('/icons/') ? readFileSync(join(ROOT, path)) : file(path))
         // Whether agents are in: only that, and to nobody the key itself.
         if (path === '/about') return json({ pub: mine?.pair.pub, here: here(q), names })
         if (/^\/have\/[\w.-]{20,120}$/.test(path)) return json(atoms.states(path.slice(6)))

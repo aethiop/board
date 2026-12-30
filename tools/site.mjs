@@ -59,11 +59,12 @@ writeFileSync(
   ),
 )
 writeFileSync(join(out, 'llms.txt'), read('llms.txt'))
+cpSync(join(ROOT, 'icons'), join(out, 'icons'), { recursive: true })
 if (process.argv[2]) cpSync(process.argv[2], out, { recursive: true })
 
 const map = /<script type="importmap">([\s\S]*?)<\/script>/.exec(texts['index.html'])[1],
   cdn = 'https://esm.sh https://cdn.jsdelivr.net'
-const rules = `default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-${sum(map, 'base64')}' ${cdn}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src https://cdn.jsdelivr.net; connect-src 'self' ${cdn} ${RELAY} ${RELAY.replace(/^http/, 'ws')}; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+const rules = `default-src 'none'; script-src 'self' 'unsafe-eval' 'sha256-${sum(map, 'base64')}' ${cdn}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src https://cdn.jsdelivr.net; connect-src 'self' ${cdn} ${RELAY} ${RELAY.replace(/^http/, 'ws')}; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
 const headers = {
   'content-security-policy': rules,
   'x-content-type-options': 'nosniff',
