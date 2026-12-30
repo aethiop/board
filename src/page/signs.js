@@ -1,4 +1,4 @@
-import { html, render } from './lib.js'
+import { html, render, useEffect, useState } from './lib.js'
 import { calm, cls, mac, touch, ui } from './state.js'
 import { pop, put } from './write.js'
 
@@ -138,4 +138,17 @@ const CAP = mac
 const Caps = ({ of: keys }) =>
   html`<span class="caps">${keys === 'just type' ? html`<small>${keys}</small>` : keys.split(' ').map(k => html`<kbd>${CAP[k] ?? k}</kbd>`)}</span>`
 
-export { SIGNS, Icon, Sign, RING, DISC, SHAPES, Sticker, Row, choose, inline, TONES, tones, CAP, Caps }
+/** Something that is asked once more before it happens. */
+function Sure({ name, really, go, ...rest }) {
+  const [sure, setSure] = useState(false)
+  useEffect(() => {
+    if (!sure) return
+    const t = setTimeout(() => setSure(false), 3500)
+    return () => clearTimeout(t)
+  }, [sure])
+  return html`<button ...${rest} class=${cls(rest.class, sure && 'sure')} onClick=${() => {
+    if (sure) go()
+    else setSure(true)
+  }}>${sure ? really : name}</button>`
+}
+export { Sure, SIGNS, Icon, Sign, RING, DISC, SHAPES, Sticker, Row, choose, inline, TONES, tones, CAP, Caps }

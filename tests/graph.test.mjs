@@ -1,6 +1,6 @@
 import test from 'node:test'
 import is from 'node:assert/strict'
-import { G, peer, until } from './bench.mjs'
+import { G, peer, until, wait } from './bench.mjs'
 
 const texts = l => l.map(p => G.nameOf(p.text))
 /** A board with a paper, three notes in it, one of them with two in it again, another paper that names it, and a line. */
@@ -185,4 +185,28 @@ test('one can walk it in plain GUN, as the guide says', async t => {
   is.equal(seen.length, 1)
   is.match(seen[0], /^## The wall/)
   is.ok(ask && con)
+})
+test('a board is taken away with all that is on it, on every device, and comes back whole', async t => {
+  const s = await peer(t),
+    g = s.graph(),
+    b = await g.board({ name: 'Old' }),
+    a = g.add({ text: '## Paper', board: b.id }),
+    c = g.add({ text: 'Inside', in: a.id })
+  await g.done()
+  await until(() => g.whole(b.id))
+  const back = await g.drop(b.id)
+  await g.done()
+  is.ok(!g.boards.has(b.id) && g.dropped(b.id) && !g.papers.has(a.id))
+  is.equal(g.find('paper').length, 0)
+  s.enter(s.pair)
+  const h = s.graph()
+  await until(() => h.ready())
+  await wait(150)
+  is.ok(!h.boards.has(b.id) && h.dropped(b.id) && !h.papers.has(a.id), 'after a new start too')
+  await back()
+  for (const x of [g, h]) await until(() => x.boards.has(b.id) && x.whole(b.id) && x.papers.has(c.id))
+  is.equal(h.inside(a.id)[0].text, 'Inside')
+  g.change(c.id, { text: 'Inside again' })
+  await until(() => h.papers.get(c.id).text === 'Inside again')
+  is.equal(g.boards.get(b.id).name, 'Old')
 })

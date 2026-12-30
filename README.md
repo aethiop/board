@@ -69,6 +69,7 @@ Whoever opens the page for the first time gets a pair of keys from SEA. The pair
 | | |
 |---|---|
 | A new board | press the name at the top left, then New board |
+| Rename or delete a board | press the name at the top left, then the three dots beside the board. Undo brings a deleted one back, until the page is closed. When a shared one is deleted, nobody else can open it any more |
 | Something new | shift twice, or space, and a row of signs comes up at the pointer: notes in six colours, only words, a paper, a picture. The plus has the same row. Or just begin to type, or double-click where it should lie. ⌘O is a new paper. Pictures and text can be pasted or dropped |
 | Join two | point at one, pull a line out of the dot at its rim and let go on the other. Let go on the empty board and a new note hangs on it. Or mark both and press ⌘J |
 | Words on a line | click the line |

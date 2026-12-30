@@ -77,13 +77,15 @@ async function serve({ port, dir }) {
     g.there = heard(g)
     return g
   }
-  // Every project of T3 Code has a board, whether something is on it or not.
+  // Every project of T3 Code has a board, whether something is on it or not. One that somebody took away stays away, and a name somebody gave it stays.
   const boards = () => {
     if (!mine || Date.now() - looked < 5000) return
     looked = Date.now()
     for (const p of projects()) {
       const b = mine.boards.get(p.id)
-      if (b?.name !== p.name || b.folder !== p.folder) void mine.board(p)
+      if (!b && mine.dropped(p.id)) continue
+      const name = b?.named || b?.share ? b.name : p.name
+      if (b?.name !== name || b.folder !== p.folder) void mine.board({ ...p, name })
     }
   }
   const keep = pair => {

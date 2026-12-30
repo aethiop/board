@@ -840,7 +840,7 @@ main + .bar {
   border-radius: 0 0 8px 0;
 }
 @media (pointer: coarse) {
-  .more,
+  .thing > .more,
   .grip {
     display: none !important;
   }
@@ -2035,5 +2035,66 @@ li[data-checked] input {
   .me {
     right: 14px;
     top: 17px;
+  }
+}
+
+/* a board in the list */
+.board {
+  position: relative;
+}
+.board .row {
+  padding-right: 48px;
+}
+.board .more {
+  position: absolute;
+  right: 4px;
+  top: 0;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: var(--soft);
+  transition:
+    opacity 0.2s,
+    color 0.2s;
+}
+.change {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  animation: shows 0.22s both;
+}
+.panel .rows .change {
+  padding: 0;
+}
+.panel .change input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 13px;
+}
+.change .back {
+  flex: none;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 13px;
+  color: var(--soft);
+  font-size: 14px;
+  transition:
+    color 0.2s,
+    background 0.2s;
+}
+.change .back.sure {
+  color: var(--ink);
+  background: var(--wash);
+}
+@media (hover: hover) {
+  .board:not(.at) .more:not(:focus-visible) {
+    opacity: 0;
+  }
+  .board .more:hover,
+  .change .back:hover {
+    color: var(--ink);
   }
 }

@@ -140,13 +140,11 @@ function swap(old, el, back) {
   old.querySelector('.scroll').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, fill: 'forwards' })
   const all = [
     el.animate([{ opacity: 0 }, { opacity: 1 }], how),
-    el
-      .querySelector('.scroll')
-      .animate([{ transform: `translateY(${back ? -20 : 26}px)` }, { transform: 'none' }], {
-        ...how,
-        duration: 420,
-        easing: 'cubic-bezier(.32, .72, .1, 1)',
-      }),
+    el.querySelector('.scroll').animate([{ transform: `translateY(${back ? -20 : 26}px)` }, { transform: 'none' }], {
+      ...how,
+      duration: 420,
+      easing: 'cubic-bezier(.32, .72, .1, 1)',
+    }),
   ]
   return Promise.all(all.map(a => a.finished)).then(
     () => all.forEach(a => a.cancel()),

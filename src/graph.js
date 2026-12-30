@@ -40,7 +40,15 @@ const newId = () => {
 const pause = ms => new Promise(ok => setTimeout(ok, ms))
 
 /* ---- what is so, and what follows from it ---- */
-const NOTHING = { boards: new Map(), papers: new Map(), listed: new Map(), who: new Map(), me: '', all: undefined }
+const NOTHING = {
+  boards: new Map(),
+  papers: new Map(),
+  listed: new Map(),
+  who: new Map(),
+  me: '',
+  all: undefined,
+  none: new Set(),
+}
 const having = (m, k, v) => new Map(m).set(k, v),
   without = (m, ...l) => new Map([...m].filter(([k]) => !l.includes(k)))
 const STEPS = {
@@ -50,7 +58,7 @@ const STEPS = {
   listed: (s, { id, ids, room }) => ({ ...s, listed: having(s.listed, id, { ids, room }) }),
   me: (s, { name }) => ({ ...s, me: name }),
   person: (s, { room, person }) => ({ ...s, who: having(s.who, room, having(s.who.get(room) ?? new Map(), person.id, person)) }),
-  boards: (s, { ids }) => ({ ...s, all: ids }),
+  boards: (s, { ids, none }) => ({ ...s, all: ids, none: new Set(none) }),
   left: (s, { id }) => ({
     ...s,
     boards: without(s.boards, id),
@@ -325,17 +333,20 @@ function place({ gun, SEA, atoms, pair, board: only, room }, { state, tell, draw
         ids: rows(n)
           .filter(([, to]) => to)
           .map(([id]) => id),
+        none: rows(n)
+          .filter(([, to]) => !to)
+          .map(([id]) => id),
       })
       for (const [id, to] of rows(n))
         if (to) watchBoard(id)
         else if (state().boards.has(id)) forget(id)
     })
   }
+  /** Lets go of a board, and of all that is on it. When it comes back it is heard from the beginning. */
   const forget = id => {
-    for (const k of ['b/' + id, 'on/' + id]) {
-      watched.delete(k)
-      marks.delete(k)
-    }
+    const there = [...state().papers.values()].filter(p => p.board === id).map(p => p.id)
+    for (const k of ['b/' + id, 'on/' + id, ...there.map(p => 'p/' + p)]) watched.delete(k)
+    for (const k of ['b/' + id, ...there.flatMap(p => [p + '/text', p + '/is'])]) marks.delete(k)
     tell({ is: 'left', id })
   }
 
@@ -620,7 +631,7 @@ function graph({ gun, SEA, atoms, more, pair, agent }) {
       return n.startsWith(all[0]) ? 0 : all.every(w => n.includes(w)) ? 1 : 2
     }
     return [...papers().values()]
-      .filter(p => (!board || p.board === board) && !p.a && alive(state(), p) && hit(p))
+      .filter(p => (board ? p.board === board : boards().has(p.board)) && !p.a && alive(state(), p) && hit(p))
       .sort((a, b) => rank(a) - rank(b) || b.changed - a.changed)
   }
   /** A whole board as Markdown, each paper under the one in which it lies, of each its beginning, and then the lines. With page all of that one, and what lies in it. */
@@ -914,6 +925,22 @@ function graph({ gun, SEA, atoms, more, pair, agent }) {
     own.forget(id)
     return own.put('boards', { [id]: null })
   }
+  /** Takes a whole board away, or leaves it when it is somebody else's. Whoever was let onto it is out. Gives back a way to bring it back, to oneself only. */
+  const drop = async id => {
+    const share = boards().get(id)?.share
+    if (!boards().has(id)) throw new Error('That board is not there any more')
+    if (share?.own) await unshare(id)
+    await own.done()
+    const was = share && !share.own ? [] : [...(state().listed.get(id)?.ids ?? [])],
+      lies = to => (was.length ? own.put('on/' + id, Object.fromEntries(was.map(p => [p, to(p)]))) : undefined)
+    await own.put('boards', { [id]: null })
+    if (boards().has(id)) own.forget(id)
+    await lies(() => null)
+    return async () => {
+      await lies(p => ({ '#': own.soul('p/' + p) }))
+      await own.put('boards', { [id]: { '#': own.soul('b/' + id) } })
+    }
+  }
 
   /** Everything of one's own goes to a room as well, sealed, so that all devices with this key have it. It is made the first time. */
   const along = { on: false, is: false }
@@ -1002,6 +1029,9 @@ function graph({ gun, SEA, atoms, more, pair, agent }) {
     revoke,
     enter,
     leave,
+    drop,
+    /** Was there a board, and somebody took it away? */
+    dropped: id => state().none.has(id),
     /** Whether the line to the room of a board stands. */
     room: id => {
       const r = rooms.get(id)

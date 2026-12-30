@@ -212,3 +212,30 @@ test('every project of T3 Code gets a board, called as it is there', async t => 
   is.equal(await s.tool('board', { list: true }), '- House (0) /work/house')
   is.equal(await s.tool('board', {}, '/work/house/deep/inside'), '# House\n\nNothing here yet.', 'a folder in it belongs to it')
 })
+test('a project’s board keeps the name somebody gave it, and stays away when somebody took it away', async t => {
+  const dir = folder(),
+    file = join(dir, 't3.sqlite'),
+    db = new DatabaseSync(file)
+  db.exec('create table projection_projects (project_id text, title text, workspace_root text, updated_at text, deleted_at text)')
+  const add = db.prepare('insert into projection_projects values (?,?,?,?,null)')
+  add.run('p1', 'House', '/work/house', '3')
+  add.run('p2', 'Shed', '/work/shed', '2')
+  process.env.T3_FILE = file
+  t.after(() => {
+    process.env.T3_FILE = ''
+    db.close()
+  })
+  const s = await peer(t, { dir }),
+    g = s.graph()
+  is.match(await s.tool('board', { list: true }), /House[^]*Shed/)
+  await until(() => g.whole('p1') && g.whole('p2'))
+  await g.board({ id: 'p1', name: 'Our place', named: true })
+  await g.drop('p2')
+  await g.done()
+  db.exec("update projection_projects set title = 'Home'")
+  writeFileSync(join(dir, 'key.json'), JSON.stringify(s.pair), { mode: 0o600 })
+  await s.stop()
+  const e = await peer(t, { dir })
+  is.equal(await e.tool('board', { list: true }), '- Our place (0) /work/house')
+  is.equal(await e.tool('board', { list: true }), '- Our place (0) /work/house')
+})

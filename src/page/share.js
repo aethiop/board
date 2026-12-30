@@ -1,8 +1,8 @@
 // Letting others onto a board: a link for each of them, and taking it back.
 import { colourOf } from '../names.js'
 import { html, useEffect, useState } from './lib.js'
-import { Icon } from './signs.js'
-import { G, calm, cls, copy, ui, wrong } from './state.js'
+import { Icon, Sure } from './signs.js'
+import { G, calm, cls, copy, drop, ui, wrong } from './state.js'
 
 const ago = at => {
   const min = Math.round((Date.now() - at) / 6e4),
@@ -12,19 +12,6 @@ const ago = at => {
       [1440, `${Math.round(min / 60)} h ago`],
     ]
   return l.find(([most]) => min < most)?.[1] ?? `${Math.round(min / 1440)} d ago`
-}
-/** Something that is asked once more before it happens. */
-function Sure({ name, really, go, ...rest }) {
-  const [sure, setSure] = useState(false)
-  useEffect(() => {
-    if (!sure) return
-    const t = setTimeout(() => setSure(false), 3500)
-    return () => clearTimeout(t)
-  }, [sure])
-  return html`<button ...${rest} class=${cls(rest.class, sure && 'sure')} onClick=${() => {
-    if (sure) go()
-    else setSure(true)
-  }}>${sure ? really : name}</button>`
 }
 const Face = ({ of: p }) => html`<i class=${`face c${colourOf(p.id)}`}>${[...p.name][0].toUpperCase()}</i>`
 /** Who is on this board just now, oneself last. */
@@ -109,8 +96,7 @@ function Share({ id }) {
   }
   const leave = () => {
     ui.panel('')
-    void G.leave(id)
-    ui.go({ board: '', desk: '', open: '' })
+    drop(id).catch(wrong)
   }
   return html`<div class="veil" onClick=${() => ui.panel('')} /><div class="panel key share" role="dialog" aria-label="Share">
     ${share && html`<${Me} id=${id} />`}

@@ -333,3 +333,34 @@ test('everybody has a random name until they write their own, and one sees who i
   await g.call('')
   is.match(self(g, b.id).name, / /)
 })
+test('a shared board that is taken away is gone for everybody, and comes back only to oneself', { skip }, async t => {
+  const { g, b, a, link } = await shared(t),
+    f = await person(t),
+    n = await f.enter(link)
+  await until(() => f.whole(n.id), late)
+  const l = names(g, b.id),
+    back = await g.drop(b.id)
+  await until(() => !f.boards.size, late)
+  is.deepEqual(
+    [...g.boards.values()].map(x => x.name),
+    ['Only mine'],
+  )
+  await is.rejects((await person(t)).enter(link), /does not open/)
+  await back()
+  await until(() => g.whole(b.id), late)
+  is.deepEqual(names(g, b.id), l)
+  is.equal(g.boards.get(b.id).share, undefined)
+  is.equal(g.inside(a.id)[0].text, 'By night')
+})
+test('whoever leaves a board can come back, and the others keep it', { skip }, async t => {
+  const { g, b, link } = await shared(t),
+    f = await person(t),
+    n = await f.enter(link)
+  await until(() => f.whole(n.id), late)
+  const back = await f.drop(n.id)
+  is.equal(f.boards.size, 0)
+  const p = g.add({ text: 'Meanwhile', board: b.id })
+  await back()
+  await until(() => f.papers.get(p.id), late)
+  is.deepEqual(names(f, n.id), names(g, b.id))
+})

@@ -1,25 +1,74 @@
 import { html, useLayoutEffect, useRef, useState } from './lib.js'
-import { CMD, G, add, cls, touch, ui } from './state.js'
+import { CMD, G, add, calm, cls, drop, touch, ui, wrong } from './state.js'
 import { newId } from '../graph.js'
 import { homeOf } from './things.js'
 import { nameOf, tagsOf } from '../words.js'
 import { kindOf } from '../layout.js'
-import { Icon } from './signs.js'
+import { Icon, Sure } from './signs.js'
+
+/** A board while one changes it: its name, and taking it away. */
+function Change({ board, onDone }) {
+  const [name, setName] = useState(board.name),
+    [busy, setBusy] = useState(false),
+    box = useRef(null),
+    over = useRef(false),
+    { share } = board,
+    guest = share && !share.own
+  useLayoutEffect(() => {
+    box.current.focus()
+    box.current.select()
+  }, [])
+  const done = keep => {
+    if (over.current) return
+    over.current = true
+    // Whoever gives a name means it, whatever the project is called.
+    if (keep && name.trim() && name.trim() !== board.name)
+      void G.board({ id: board.id, name: name.trim().slice(0, 80), named: true }).catch(wrong)
+    onDone()
+  }
+  const away = async () => {
+    over.current = true
+    setBusy(true)
+    await box.current.form
+      .animate([{}, { opacity: 0, transform: 'translateX(10px) scale(.98)' }], { duration: calm() ? 1 : 200, fill: 'forwards' })
+      .finished.catch(() => {})
+    try {
+      await drop(board.id)
+    } catch (e) {
+      wrong(e)
+    }
+    onDone()
+  }
+  // A press on the button must not end the writing first.
+  const hold = { onMouseDown: e => e.preventDefault(), type: 'button', class: 'back', disabled: busy }
+  return html`<form class="change" onSubmit=${e => {
+    e.preventDefault()
+    done(true)
+  }}><input ref=${box} value=${name} aria-label="Name of the board" maxlength="80" autocomplete="off" enterkeyhint="done" onInput=${e => setName(e.currentTarget.value)} onBlur=${() => done(true)} onKeyDown=${e => {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      done()
+    }
+  }} />${
+    share
+      ? html`<${Sure} ...${hold} name=${guest ? 'Leave' : 'Delete'} really=${guest ? 'Really leave?' : 'For everybody?'} go=${away} />`
+      : html`<button ...${hold} onClick=${away}>Delete</button>`
+  }</form>`
+}
 
 /* ---- finding, and going from board to board ---- */
 function Find({ at, words }) {
   const [q, setQ] = useState(words ?? ''),
     [on, setOn] = useState(0),
-    [name, setName] = useState(),
+    [edit, setEdit] = useState(),
     [empty, setEmpty] = useState(false),
     [fresh, setFresh] = useState(),
     box = useRef(null),
-    w = q.trim(),
-    board = G.boards.get(at.board)
+    w = q.trim()
   useLayoutEffect(() => {
     if (!touch || words) box.current.focus()
   }, [])
-  const row = (sign, name, small, go, more) => ({ sign, name, small, go, more }),
+  const row = (sign, name, small, go, more, board) => ({ sign, name, small, go, more, board }),
     out = []
   const begin = name => {
     const id = newId()
@@ -35,7 +84,7 @@ function Find({ at, words }) {
         row(kindOf(p, G.inside(p.id)) === 'note' ? 'note' : 'paper', nameOf(p.text) || 'Picture', place(p), () => ui.to(p.id)),
       )
     for (const b of [...G.boards.values()].filter(b => b.name.toLowerCase().includes(w.toLowerCase())))
-      out.unshift(row('table', b.name, 'Board', () => ui.go({ board: b.id, desk: '', open: '' })))
+      out.unshift(row('table', b.name, 'Board', () => ui.go({ board: b.id, desk: '', open: '' }), undefined, b))
     if (w[0] !== '#')
       out.push(
         row('plus', w, 'New paper', () => {
@@ -58,6 +107,7 @@ function Find({ at, words }) {
           G.on(b.id).length ? `${G.on(b.id).length}` : 'Empty',
           () => ui.go({ board: b.id, desk: '', open: '' }),
           b.id === at.board,
+          b,
         ),
       )
   }
@@ -72,12 +122,20 @@ function Find({ at, words }) {
         .slice(0, 12)
   const Row = r => {
     const i = out.indexOf(r)
-    return html`<button class=${cls('row', i === on && 'at')} aria-current=${r.more} ref=${e => {
+    if (r.board && edit === r.board.id)
+      return html`<${Change} key=${'change ' + edit} board=${r.board} onDone=${() => {
+        setEdit()
+        if (!touch) setTimeout(() => box.current?.focus())
+      }} />`
+    const line = html`<button class=${cls('row', i === on && 'at')} aria-current=${r.more} ref=${e => {
       if (i === on) e?.scrollIntoView({ block: 'nearest' })
     }} onMouseMove=${() => setOn(i)} onClick=${() => {
       ui.panel('')
       r.go()
     }}><${Icon} is=${r.sign} size=${17} /><span>${r.name}</span><small>${r.small}</small></button>`
+    return r.board
+      ? html`<div class=${cls('board', i === on && 'at')} key=${r.board.id} onMouseMove=${() => setOn(i)}>${line}<button class="more" aria-label=${`Rename or delete ${r.name}`} title="Rename or delete" onClick=${() => setEdit(r.board.id)}><${Icon} is="dots" size=${18} /></button></div>`
+      : line
   }
   return html`<div class="veil" onClick=${() => ui.panel('')} /><div class="panel find" role="dialog" aria-label="Search">
     <input ref=${box} value=${q} placeholder="Find, or name something new" aria-label="Find" autocomplete="off" enterkeyhint="go" onInput=${e => {
@@ -119,23 +177,6 @@ function Find({ at, words }) {
             }} /><button disabled=${!fresh.trim()}>Start</button></form>`)
       }
       ${!w && !empty && G.boards.size > out.length && html`<button class="quiet" onClick=${() => setEmpty(true)}>${G.boards.size - out.length} more, still empty</button>`}
-      ${
-        !w &&
-        board &&
-        (name === undefined
-          ? html`<button class="quiet" onClick=${() => setName(board.name)}>Call this board something else</button>`
-          : html`<form onSubmit=${e => {
-              e.preventDefault()
-              if (name.trim()) void G.board({ id: board.id, name: name.trim() })
-              setName()
-            }}><input value=${name} aria-label="Name of this board" ref=${e => {
-              if (e && !e.dataset.on) {
-                e.dataset.on = '1'
-                e.focus()
-                e.select()
-              }
-            }} onInput=${e => setName(e.currentTarget.value)} onBlur=${e => e.currentTarget.form.requestSubmit()} /></form>`)
-      }
       ${!w && !touch && html`<button class="quiet" onClick=${() => ui.panel('keys')}>All keys<kbd>${CMD}/</kbd></button>`}
       ${
         tags.length > 0 &&

@@ -29,15 +29,23 @@ function step(l) {
     future.length = 0
   }
 }
+/** What was done on a board that is not there any more is passed over. */
+const last = l => {
+  while (l.length) {
+    const s = l.pop()
+    if (s.back || s.every(c => G.papers.has(c.id))) return s
+  }
+}
 const undo = () => {
-    const s = past.pop()
-    if (s) {
+    const s = last(past)
+    if (s?.back) void s.back()
+    else if (s) {
       future.push(s)
       for (const c of [...s].reverse()) G.change(c.id, c.before)
     }
   },
   redo = () => {
-    const s = future.pop()
+    const s = last(future)
     if (s) {
       past.push(s)
       for (const c of s) G.change(c.id, c.after)
@@ -50,6 +58,23 @@ function add(p) {
   const n = G.add(p)
   step([[n.id, { gone: true }]])
   return n
+}
+/** Takes a board away, or leaves it when it is somebody else's. */
+async function drop(id) {
+  const { name, share } = G.boards.get(id),
+    here = ui.at().board === id,
+    bring = await G.drop(id)
+  const s = {
+    back: async () => {
+      if (past.includes(s)) past.splice(past.indexOf(s), 1)
+      await bring()
+      if (here) ui.go({ board: id, desk: '', open: '' })
+    },
+  }
+  past.push(s)
+  future.length = 0
+  if (here) ui.go({ board: '', desk: '', open: '' }, true)
+  ui.say(`${name} ${share && !share.own ? 'left' : 'deleted'}`, () => s.back().catch(wrong))
 }
 const wrong = e => ui.say(e.message ?? 'That did not work')
 /** A picture as large as it is ever looked at, and no larger. */
@@ -105,6 +130,7 @@ const copy = async (text, says) => {
 }
 
 export {
+  drop,
   touch,
   mac,
   CMD,

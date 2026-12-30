@@ -210,7 +210,7 @@ function App() {
     document.documentElement.style.background = at.open ? 'var(--paper)' : ''
   }, [!!at.open])
   const room = G.room(at.board),
-    there = at.board && (whole || (late && (!room || room.off))),
+    there = at.board && (whole || (G.ready() && !G.boards.size) || (late && (!room || room.off))),
     off = room ? room.off : peer.own && peer.on === false
   useEffect(() => {
     document.querySelector('.soon').classList.toggle('gone', !!there)
