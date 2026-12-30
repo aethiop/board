@@ -1,13 +1,16 @@
 import { bare } from './words.js'
 
-const GAP = 46
-/** What something looks like on a board: whatever has something in it is a folder. */
+const GAP = 46,
+  /** The colour that is none: words that stand on the board itself, without a paper. */
+  LOOSE = 9
+/** What something looks like on a board: whatever has something in it is a folder. Words without a paper stay words, however many they are. */
 function kindOf(p, kids = []) {
   const words = bare(p.text),
     head = /^\s*#/.test(words),
     pictured = /!\[[^\]]*\]\(/.test(p.text)
   if (kids.length) return 'folder'
   if (!words) return pictured ? 'picture' : 'paper'
+  if (p.c === LOOSE && !pictured) return 'note'
   return head || words.length > 240 ? 'paper' : pictured ? 'picture' : 'note'
 }
 const mid = b => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
@@ -267,4 +270,4 @@ const turnOf = (id, most = 1.7) => {
   return +((n / 498 - 1) * most).toFixed(2)
 }
 
-export { GAP, kindOf, mid, around, free, clear, ring, lay, asked, given, laid, hull, even, slack, thread, turnOf }
+export { LOOSE, GAP, kindOf, mid, around, free, clear, ring, lay, asked, given, laid, hull, even, slack, thread, turnOf }

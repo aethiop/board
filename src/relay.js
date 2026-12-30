@@ -69,9 +69,10 @@ async function handOver(root, atoms, pub, there, peer) {
 /**
  * The line to a room. It opens again by itself for as long as it is wanted.
  * who: what one is called there, a word that says nothing. here([...]): who else is there just now.
- * on(true or false): whether it stands. shut(): the key does not open the door any more.
+ * on(true or false): whether it stands. holds(there): when each thing that lies there was written, once it is known.
+ * shut(): the key does not open the door any more.
  */
-function line({ gun, atoms, pub, door, who, here, on, shut }) {
+function line({ gun, atoms, pub, door, who, here, on, holds, shut }) {
   const root = gun._,
     { mesh } = root.opt
   let now,
@@ -144,10 +145,15 @@ function line({ gun, atoms, pub, door, who, here, on, shut }) {
       on?.(true)
       beat = setInterval(() => look(15_000), 40_000)
       beat.unref?.()
-      void ask('GET', door(), '/have').then(
-        there => handOver(root, atoms, pub, there, peer),
-        () => {},
-      )
+      const compare = () =>
+        ask('GET', door(), '/have').then(
+          there => {
+            holds?.(there)
+            return handOver(root, atoms, pub, there, peer)
+          },
+          () => setTimeout(() => now === me && void compare(), 5000).unref?.(),
+        )
+      void compare()
     }
     wire.onmessage = e => {
       alive = true

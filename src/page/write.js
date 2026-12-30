@@ -8,11 +8,12 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import Kit from '@tiptap/starter-kit'
 import Suggestion from '@tiptap/suggestion'
-import { html, render, useLayoutEffect, useRef } from './lib.js'
+import { html, render, useLayoutEffect, useRef, useState } from './lib.js'
 import { Icon, Row, choose, inline } from './signs.js'
 import { clean, nameOf } from '../words.js'
-import { G, choosePicture, cls, givenIn, leaving, shrunk, touch, ui } from './state.js'
+import { G, calm, choosePicture, cls, givenIn, leaving, shrunk, touch, ui } from './state.js'
 import { kindOf } from '../layout.js'
+import { cellAt, header, inTable } from './table.js'
 import { blank, show } from './reader.js'
 
 /* ---- writing: it is Markdown when it is kept, and looks like what it will be while one writes ---- */
@@ -144,6 +145,7 @@ function Write(props) {
     const { page, short } = props
     let timer = 0,
       bubble,
+      bars,
       asking = false,
       over = false
     const read = () => clean(editor.getMarkdown()),
@@ -195,6 +197,38 @@ function Write(props) {
       draw()
     }
     const on = go => () => go(editor.chain().focus()).run()
+    /** To a cell of the table one is in, or to the nearest there is. */
+    const cell = (table, row, col) => editor.commands.setTextSelection(cellAt(editor.state.doc.nodeAt(table), table, row, col))
+    /** Something is done to the rows or columns, and one stands in the new cell, or in the one that has moved up. The last one takes the table with it. */
+    const cells = (what, down, right) => {
+      const at = inTable(editor.state.selection)
+      if (!at) return
+      const { rows, cols } = at
+      if ((what === 'deleteRow' && rows < 2) || (what === 'deleteColumn' && cols < 2)) {
+        editor.chain().focus().deleteTable().run()
+        return
+      }
+      editor.chain().focus()[what]().run()
+      cell(at.pos, at.row + down, at.col + right)
+      // In Markdown a table has a heading, always.
+      if (!header(editor.state.doc.nodeAt(at.pos))) {
+        cell(at.pos, 0, at.col)
+        editor.commands.toggleHeaderRow()
+      }
+    }
+    /** Enter goes to the cell below. In the last row it makes another one, and out of a row in which nothing stands it leads under the table. */
+    const below = () => {
+      const at = inTable(editor.state.selection)
+      if (at.row < at.rows - 1) return cell(at.pos, at.row + 1, at.col)
+      if (at.bare && at.rows > 2) {
+        editor.chain().deleteRow().run()
+        const end = at.pos + editor.state.doc.nodeAt(at.pos).nodeSize
+        if (!editor.state.doc.nodeAt(end)?.isTextblock) editor.commands.insertContentAt(end, { type: 'paragraph' })
+        return editor.commands.setTextSelection(end + 1)
+      }
+      cells('addRowAfter', 1, 0)
+      return true
+    }
     const DO = {
       head: on(c =>
         editor.isActive('heading', { level: LEVEL }) && !editor.state.selection.$head.parent.content.size
@@ -212,6 +246,11 @@ function Write(props) {
       code: on(c => c.toggleCodeBlock()),
       line: on(c => c.setHorizontalRule()),
       table: on(c => c.insertTable({ rows: 3, cols: 2, withHeaderRow: true })),
+      rowadd: () => cells('addRowAfter', 1, 0),
+      coladd: () => cells('addColumnAfter', 0, 1),
+      rowdel: () => cells('deleteRow', 0, 0),
+      coldel: () => cells('deleteColumn', 0, 0),
+      bin: on(c => c.deleteTable()),
       link,
       picture: () => {
         pen.busy = true
@@ -293,7 +332,9 @@ function Write(props) {
           .map(of),
       ]
     }
-    /** What one writes stays in view, over the keyboard of a phone. */
+    /** How far something has to move so that it lies between two others. What is too long for that shows its beginning. */
+    const into = (a, b, from, to) => (a < from || b - a > to - from ? a - from : b > to ? b - to : 0)
+    /** What one writes stays in view, over the keyboard of a phone. On a board all of it, as far as there is room. */
     const reveal = () => {
       const box = el.current?.closest('.scroll, .desk'),
         vv = visualViewport
@@ -302,8 +343,24 @@ function Write(props) {
         floor = vv.offsetTop + vv.height - (touch ? 84 : 96),
         roof = vv.offsetTop + 96
       const by = c.bottom > floor ? c.bottom - floor : c.top < roof ? c.top - roof : 0
-      if (by && box.matches('.desk')) ui.nudge(by)
-      else box.scrollTop += by
+      if (box.matches('.desk')) {
+        const r = el.current.parentElement.getBoundingClientRect(),
+          low = vv.offsetTop + vv.height - (touch ? 70 : 24)
+        ui.nudge(
+          into(r.left, r.right, vv.offsetLeft + 12, vv.offsetLeft + vv.width - 12),
+          r.height > low - roof + 20 ? by : into(r.top, r.bottom, roof - 20, low),
+        )
+      } else {
+        box.scrollTop += by
+        const at = inTable(editor.state.selection) && editor.view.domAtPos(editor.state.selection.head).node,
+          own = (at?.nodeType === 1 ? at : at?.parentElement)?.closest('td, th')
+        if (own) {
+          const w = own.closest('.tableWrapper'),
+            o = own.getBoundingClientRect(),
+            r = w.getBoundingClientRect()
+          w.scrollLeft += into(o.left, o.right, r.left, r.right)
+        }
+      }
     }
     const editor = (ed.current = new Editor({
       element: el.current,
@@ -373,7 +430,11 @@ function Write(props) {
         }),
         Placeholder.configure({
           placeholder: ({ editor: e, pos }) =>
-            page && !pos && blank(e.getText()) && e.state.doc.childCount < 2 ? 'Write what you’re thinking.' : '',
+            !pos && blank(e.getText()) && e.state.doc.childCount < 2
+              ? page
+                ? 'Write what you’re thinking.'
+                : (props.hint ?? '')
+              : '',
           showOnlyCurrent: false,
         }),
         ...(short
@@ -403,20 +464,31 @@ function Write(props) {
               return true
             },
             // In what is short Enter is the end of it. With Shift it begins a new line, and Tab goes on with another one.
+            // On a phone nobody has Shift at hand, and there is a button that says Done.
             ...(short && {
               Enter: () => {
+                if (props.lines && touch) return false
                 done()
                 return true
               },
             }),
+            ...(page && { Enter: () => !!inTable(editor.state.selection) && below() }),
             Tab: () => {
               for (const k of ['listItem', 'taskItem']) if (editor.can().sinkListItem(k)) return editor.commands.sinkListItem(k)
-              if (editor.isActive('table')) return editor.commands.goToNextCell()
+              const at = inTable(editor.state.selection)
+              if (at) {
+                if (!editor.commands.goToNextCell()) {
+                  cells('addRowAfter', 1, 0)
+                  cell(at.pos, at.row + 1, 0)
+                }
+                return true
+              }
               if (!page) done(true)
               return true
             },
             'Shift-Tab': () => {
               for (const k of ['listItem', 'taskItem']) if (editor.can().liftListItem(k)) return editor.commands.liftListItem(k)
+              if (inTable(editor.state.selection)) editor.commands.goToPreviousCell()
               return true
             },
             Space: () => {
@@ -450,7 +522,8 @@ function Write(props) {
         handlePaste: (v, e) => {
           const g = givenIn(e.clipboardData)
           if (g.pictures.length) {
-            g.pictures.forEach(insert)
+            if (now.current.onPictures) now.current.onPictures(g.pictures)
+            else g.pictures.forEach(insert)
             return true
           }
           if (!e.clipboardData.getData('text/html') && /^(#{1,6} |[-*] |\d+\. |> )|\*\*|\]\(/m.test(g.words)) {
@@ -494,7 +567,7 @@ function Write(props) {
         if (page) {
           clearTimeout(timer)
           timer = setTimeout(tell, 350)
-        }
+        } else now.current.onGrow?.(read())
       },
       onFocus: () => {
         pen.does = w => DO[w]()
@@ -506,6 +579,7 @@ function Write(props) {
         if (event.relatedTarget?.closest?.('.bubble, .pop')) return
         asking = false
         draw(true)
+        grid(true)
         setTimeout(() => {
           if (!editor.isDestroyed && !editor.isFocused && !pen.busy) done()
         }, 60)
@@ -513,6 +587,7 @@ function Write(props) {
       onSelectionUpdate: () => draw(),
       onTransaction: () => {
         if (bubble) draw()
+        grid()
       },
     }))
     // At once and not a moment later: a phone brings its keyboard only for the finger that has just touched, and whoever types fast has typed on already.
@@ -571,20 +646,53 @@ function Write(props) {
         r = el.current.getBoundingClientRect()
       put(bubble, new DOMRect(one ? a.left : r.left, a.top, one ? b.right - a.left : r.width, b.bottom - a.top), true)
     }
+    /** In a table: what can be done to it. On a phone the bar at the keyboard shows that instead. */
+    function grid(off) {
+      const s = editor.state.selection,
+        up = !off && page && editor.isFocused && inTable(s)
+      pen.table?.(!!up)
+      if (!up || touch || !s.empty) {
+        const e = bars
+        bars = undefined
+        if (!e) return
+        e.style.pointerEvents = 'none'
+        e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm() ? 1 : 120, fill: 'forwards' }).finished.then(() => {
+          render(null, e)
+          e.remove()
+        })
+        return
+      }
+      if (!bars) {
+        bars = pop('bubble')
+        render(
+          html`<div class="pill bar" role="toolbar" aria-label="Table" onMouseDown=${e => e.preventDefault()}>${TABLE.map(([is, name]) => html`<button key=${is} aria-label=${name} title=${name} onClick=${DO[is]}><${Icon} is=${is} size=${17} /></button>`)}</div>`,
+          bars,
+        )
+      }
+      const r = editor.view.nodeDOM(up.pos).getBoundingClientRect(),
+        e = bars.offsetWidth,
+        y = Math.max(visualViewport.offsetTop + 66, r.top - bars.offsetHeight - 8)
+      bars.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - 8, r.right) - e))}px, ${Math.round(y)}px)`
+    }
     const moved = () => {
         if (bubble) draw()
+        if (bars) grid()
       },
       stay = leaving.on(() => {
         if (page) tell()
         else done()
       })
     addEventListener('scroll', moved, true)
+    addEventListener('resize', moved)
     visualViewport.addEventListener('resize', reveal)
+    if (short && props.focus) requestAnimationFrame(() => !editor.isDestroyed && reveal())
     return () => {
       removeEventListener('scroll', moved, true)
       stay()
       visualViewport.removeEventListener('resize', reveal)
+      removeEventListener('resize', moved)
       draw(true)
+      grid(true)
       if (page) {
         if (timer) tell()
         now.current.onDone?.()
@@ -603,12 +711,14 @@ function Write(props) {
   }, [props.text])
   return html`<div class=${cls('write', props.page && 'long')} ref=${el} />`
 }
-/** On a phone the marks stand over the keyboard. */
-const Marks =
-  () => html`<div class="pill bar marks" role="toolbar" aria-label="Marks" onMouseDown=${e => e.preventDefault()} onTouchStart=${e => {
-    if (!e.target.closest('.done')) e.stopPropagation()
-  }}>
-  ${[
+const TABLE = [
+    ['rowadd', 'Row below'],
+    ['coladd', 'Column to the right'],
+    ['rowdel', 'Remove this row'],
+    ['coldel', 'Remove this column'],
+    ['bin', 'Remove the table'],
+  ],
+  MARKS = [
     ['head', 'Heading'],
     ['bold', 'Bold'],
     ['list', 'List'],
@@ -616,8 +726,25 @@ const Marks =
     ['quote', 'Quote'],
     ['link', 'Link'],
     ['picture', 'Picture'],
-  ].map(
-    ([w, name]) => html`<button aria-label=${name} onClick=${() => pen.does?.(w)}><${Icon} is=${w} size=${19} /></button>`,
-  )}<button class="done" onClick=${() => document.activeElement?.blur()}>Done</button></div>`
+  ]
+/** A bar over the keyboard of a phone. A finger on it does not end the writing, but on Done. */
+const Over = ({ name, children }) =>
+  html`<div class="pill bar marks" role="toolbar" aria-label=${name} onMouseDown=${e => e.preventDefault()} onTouchStart=${e => {
+    if (!e.target.closest('.done')) e.stopPropagation()
+  }}>${children}<button class="done" onClick=${() => document.activeElement?.blur()}>Done</button></div>`
+/** On a phone the marks stand over the keyboard, and in a table what can be done to that. */
+function Marks() {
+  const [table, setTable] = useState(false)
+  useLayoutEffect(() => {
+    pen.table = setTable
+    return () => {
+      pen.table = undefined
+    }
+  }, [])
+  return html`<${Over} name=${table ? 'Table' : 'Marks'}>${(table ? TABLE : MARKS).map(
+    ([w, name], n) =>
+      html`<button key=${w} style=${{ '--n': n }} class="hop" aria-label=${name} onClick=${() => pen.does?.(w)}><${Icon} is=${w} size=${19} /></button>`,
+  )}<//>`
+}
 
-export { pen, LEVEL, put, atHand, pop, offering, TAG, Write, Marks }
+export { pen, LEVEL, put, atHand, pop, offering, TAG, Write, Marks, Over }

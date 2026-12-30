@@ -293,6 +293,12 @@ function place({ gun, SEA, atoms, pair, board: only, room }, { state, tell, draw
     tell({ is: 'listed', id: board, ids, room })
     for (const id of ids) listen(id)
   }
+  const listed = () => state().listed.get(only)?.room === room
+  /** What lies at the relay. When there is no list of papers there, nobody has put any on the board yet. */
+  const holds = there => {
+    const at = soul('on/board') + ' '
+    if (!listed() && !Object.keys(there).some(k => k.startsWith(at))) tell({ is: 'listed', id: only, ids: new Set(), room })
+  }
   const watchBoard = board => {
     watch('b/' + called(board), async n => {
       const is = await fresh('b/' + board, n.is)
@@ -422,7 +428,7 @@ function place({ gun, SEA, atoms, pair, board: only, room }, { state, tell, draw
     const sealed = await seal(only ? { name: is.name, at: is.at } : is)
     marks.set('b/' + id, markOf(sealed))
     // The empty line says that nothing is on it, which is something else than not knowing yet.
-    const known = watched.has('on/' + called(id))
+    const known = only ? listed() : watched.has('on/' + called(id))
     await Promise.all([
       put('b/' + called(id), { is: sealed }),
       !only && put('boards', { [id]: link('b/' + id) }),
@@ -474,6 +480,7 @@ function place({ gun, SEA, atoms, pair, board: only, room }, { state, tell, draw
     unseal,
     asked,
     open,
+    holds,
     listen,
     forget,
     write,
@@ -578,6 +585,7 @@ function graph({ gun, SEA, atoms, more, pair, agent }) {
                   changes({ is: 'nothing' })
                   setTimeout(() => changes({ is: 'nothing' }), 4100)
                 },
+                holds: at.holds,
                 shut: () => {
                   if (!r.share.own) {
                     const b = state().boards.get(id)
@@ -591,6 +599,7 @@ function graph({ gun, SEA, atoms, more, pair, agent }) {
           rooms.set(id, r)
           at.open()
           r.connect()
+          setTimeout(() => changes({ is: 'nothing' }), 4100).unref?.()
         }
   }
   {
@@ -1032,10 +1041,11 @@ function graph({ gun, SEA, atoms, more, pair, agent }) {
     drop,
     /** Was there a board, and somebody took it away? */
     dropped: id => state().none.has(id),
-    /** Whether the line to the room of a board stands. */
+    /** Whether the line to the room of a board stands, and whether that has been so for a while. */
     room: id => {
       const r = rooms.get(id)
-      return r && { on: r.on, off: !r.on && Date.now() - r.since > 4000, own: !!r.share.own, settled: r.line.settled }
+      const long = r && Date.now() - r.since > 4000
+      return r && { on: r.on, off: !r.on && long, long, own: !!r.share.own, settled: r.line.settled }
     },
     wake: () => {
       for (const { line } of [along, ...rooms.values()]) line?.wake()

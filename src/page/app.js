@@ -30,6 +30,7 @@ function App() {
     [toast, setToast] = useState(),
     now = useRef(at),
     looks = useRef(),
+    lay = useRef(''),
     timer = useRef(0)
   now.current = at
   /** The paper that lies open, and whether it is just being closed. */
@@ -210,8 +211,13 @@ function App() {
     document.documentElement.style.background = at.open ? 'var(--paper)' : ''
   }, [!!at.open])
   const room = G.room(at.board),
-    there = at.board && (whole || (G.ready() && !G.boards.size) || (late && (!room || room.off))),
+    // Once a board lies there it stays: what somebody else puts on it comes in by itself. What does not come at all holds nothing up for long.
+    lies = !!board && lay.current === at.board,
+    there = at.board && (whole || lies || (G.ready() && !G.boards.size) || (room ? room.long : late)),
     off = room ? room.off : peer.own && peer.on === false
+  useEffect(() => {
+    lay.current = there ? at.board : ''
+  })
   useEffect(() => {
     document.querySelector('.soon').classList.toggle('gone', !!there)
   }, [!!there])

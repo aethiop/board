@@ -84,13 +84,13 @@ Whoever opens the page for the first time gets a pair of keys from SEA. The pair
 | All keys | ⌘/ |
 | Take away | Backspace, or the bin. ⌘Z brings it back |
 
-As soon as one thing is moved everything stays where it is. Until then the board lays itself out. On a phone: touch twice for a note, hold something to carry it, and once it was held pull from its dot to join it.
+As soon as one thing is moved everything stays where it is. Until then the board lays itself out. On a phone: touch twice and write, just words, and the bar over the keyboard gives them a colour or takes a picture. What was copied is pasted by holding the place one writes in, or with the last sign in the row of the plus. Hold something to carry it, and once it was held pull from its dot to join it.
 
 A few words are a note. Text with a heading is a paper. Whatever has something in it is a folder.
 
 ## On a paper
 
-Shift twice, or space on an empty line, brings a row of signs in the line itself: headings, lists, tick box, quote, picture, table, line, code. `/` does the same and finds one by its name. Marking a few words brings the marks. Markdown works as one types it, and there is nothing a Markdown file could not hold. `[[` leads to another paper or begins a new one, which is a thin line on the board. `#word` is a tag. Under a paper stands what lies in it and what it is joined with.
+Shift twice, or space on an empty line, brings a row of signs in the line itself: headings, lists, tick box, quote, picture, table, line, code. `/` does the same and finds one by its name. Marking a few words brings the marks. Markdown works as one types it, and there is nothing a Markdown file could not hold. In a table a small bar adds and removes rows and columns. Tab goes to the next cell, Enter to the one below, and both make a new row at the end. `[[` leads to another paper or begins a new one, which is a thin line on the board. `#word` is a tag. Under a paper stands what lies in it and what it is joined with.
 
 ## A relay of your own
 

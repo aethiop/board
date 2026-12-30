@@ -1,6 +1,6 @@
 import { G, cls } from './state.js'
 import { bare, nameOf, refsOf, unmarked } from '../words.js'
-import { kindOf } from '../layout.js'
+import { LOOSE, kindOf } from '../layout.js'
 import { Picture, Text, picturesOf } from './reader.js'
 import { html } from './lib.js'
 
@@ -41,16 +41,16 @@ function linesOn(things) {
       if (here.has(to)) put(t.id, to, { thin: true, quiet: things[0].big && t !== things[0] && to !== things[0].id })
   return [...out.values()]
 }
-/** Words that stand on the board itself, without a paper. How wide and how high they are. */
-const LOOSE = 9,
-  loose = new Map()
+/** Words that stand on the board itself: how wide and how high they are. */
+const loose = new Map()
 function sizeOfWords(text) {
   const had = loose.get(text)
   if (had) return had
   const s = unmarked(bare(text).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')),
     big = s.length < 40,
     size = big ? 34 : 20,
-    wide = big ? 420 : 340,
+    // As wide as a phone, so that they look the same everywhere.
+    wide = 340,
     x = document.createElement('canvas').getContext('2d')
   x.font = `${big ? 700 : 500} ${size}px -apple-system, system-ui, sans-serif`
   x.letterSpacing = `${size * (big ? -0.03 : -0.012)}px`
@@ -70,6 +70,7 @@ function sizeOfWords(text) {
     }
   }
   const is = { w: Math.ceil(w) + 24, h: Math.ceil(n * size * (big ? 1.12 : 1.34)) + 16, size }
+  if (loose.size > 2000) loose.clear()
   loose.set(text, is)
   return is
 }

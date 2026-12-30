@@ -202,25 +202,6 @@ header {
   top: var(--up, 0px);
   height: 0;
   pointer-events: none;
-} /* reaches up beyond the page: while the keyboard is there Safari shows what is above it, too */
-header::before,
-header::after {
-  content: '';
-  position: absolute;
-  inset: -140px 0 auto;
-  height: calc(216px + env(safe-area-inset-top));
-  background: linear-gradient(var(--ground) calc(100% - 46px), transparent);
-  transition: opacity 0.3s;
-}
-header::after {
-  background: linear-gradient(var(--paper) calc(100% - 46px), transparent);
-  opacity: 0;
-}
-header.reading::after {
-  opacity: 1;
-}
-header.reading::before {
-  opacity: 0;
 }
 header > div {
   position: absolute;
@@ -229,6 +210,26 @@ header > div {
   display: flex;
   align-items: center;
   pointer-events: auto;
+  /* As the page itself: one sees it only where something passes under it. */
+  background: var(--ground);
+  border-radius: 21px;
+  transition: background-color 0.3s;
+}
+header.reading > div {
+  background: var(--paper);
+}
+@media (max-width: 860px) {
+  header > div {
+    transition:
+      background-color 0.3s,
+      opacity 0.25s,
+      transform 0.35s var(--spring);
+  }
+  [data-down] header.reading > div {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-56px);
+  }
 }
 .where {
   left: 14px;
@@ -913,18 +914,29 @@ main + .bar {
   letter-spacing: -0.012em;
   color: inherit;
 }
-.thing.c9.writes .text {
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.15;
+/* Words without a paper look the same while one writes them, and never run out of the screen. */
+.thing.c9.writes {
+  transform-origin: 0 0;
+  scale: min(max(1, 1 / var(--k)), var(--wide) / var(--k));
 }
-.thing.c9.writes > .lies {
-  width: max-content;
-  min-width: 100%;
-  max-width: 420px;
+.thing.c9.writes .write {
+  transform-origin: 0 0;
+  padding: 8px 12px;
+}
+.thing.c9.writes .text {
+  font-size: var(--size);
+  line-height: 1.34;
+}
+.thing.c9.writes.large .text {
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
 }
 .draft > .lies {
   animation: peels 0.38s var(--spring);
+}
+.draft.c9 > .lies {
+  animation: shows 0.2s;
 }
 .drafting > .things > .thing:not(.draft) {
   opacity: 0.45;
@@ -1292,6 +1304,13 @@ main + .bar {
   border-radius: 10px;
   font-size: 16px;
 }
+.tableWrapper {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tableWrapper :is(td, th) {
+  min-width: 96px;
+}
 .text td,
 .text th {
   border: solid var(--rule);
@@ -1514,12 +1533,25 @@ li[data-checked] input {
   height: 38px;
   border-radius: 18px;
 }
+.marks .hop {
+  animation: hops 0.3s calc(var(--n) * 14ms) var(--spring) backwards;
+}
+.marks .swatch {
+  min-width: 31px;
+  padding: 0;
+}
 .marks .done {
   padding: 0 12px;
   font-weight: 650;
 }
 .choice button {
   animation: hops 0.3s calc(var(--n) * 16ms) var(--spring) backwards;
+}
+@media (max-width: 440px) {
+  .choice.bar button {
+    min-width: 34px;
+    padding: 0 7px;
+  }
 }
 .choice.quietly {
   display: flex;
@@ -1963,7 +1995,7 @@ li[data-checked] input {
 }
 .guests {
   display: grid;
-  margin: -6px -11px 8px 0;
+  margin: -6px -11px 8px -12px;
   padding-right: 0;
   overflow: hidden auto;
   max-height: 40vh;
@@ -1981,7 +2013,7 @@ li[data-checked] input {
   flex: 1;
   width: auto;
   min-width: 0;
-  padding: 0;
+  padding: 0 12px;
 }
 .guest .back {
   flex: none;

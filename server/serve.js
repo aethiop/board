@@ -1,6 +1,6 @@
 // The peer: a computer of your own that keeps everything, brings the page to every device of yours and lets agents read and write.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,14 +16,10 @@ import { socket } from './socket.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 /** What may be fetched: the page itself and nothing else of this folder. */
-const FILES = new Map([
-  ['/style.css', 'text/css; charset=utf-8'],
-  ...['src', 'src/page'].flatMap(d =>
-    readdirSync(join(ROOT, d))
-      .filter(f => f.endsWith('.js'))
-      .map(f => [`/${d}/${f}`, 'text/javascript; charset=utf-8']),
-  ),
-])
+const typeOf = path => {
+  if (path === '/style.css') return 'text/css; charset=utf-8'
+  if (/^\/src\/(page\/)?[a-z]+\.js$/.test(path) && existsSync(join(ROOT, path))) return 'text/javascript; charset=utf-8'
+}
 const file = path => inside(readFileSync(join(ROOT, path), 'utf8'))
 const PARTS = ['pub', 'priv', 'epub', 'epriv']
 const body = async q => {
@@ -133,7 +129,7 @@ async function serve({ port, dir }) {
           const p = page()
           return send(200, 'text/html; charset=utf-8', p, { 'content-security-policy': rules(p, q.headers.host) })
         }
-        if (FILES.has(path)) return send(200, FILES.get(path), file(path))
+        if (typeOf(path)) return send(200, typeOf(path), file(path))
         // Whether agents are in: only that, and to nobody the key itself.
         if (path === '/about') return json({ pub: mine?.pair.pub, here: here(q), names })
         if (/^\/have\/[\w.-]{20,120}$/.test(path)) return json(atoms.states(path.slice(6)))

@@ -1,10 +1,10 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from './lib.js'
-import { Inner, LOOSE, NOTE, asThing, homeOf, labelOf, leadOf, linesOn, sizeOf, thingsOn, toneOf } from './things.js'
-import { GAP, even, free, hull, laid, mid, slack, thread, turnOf } from '../layout.js'
+import { Inner, LOOSE, NOTE, asThing, homeOf, labelOf, leadOf, linesOn, sizeOf, sizeOfWords, thingsOn, toneOf } from './things.js'
+import { GAP, even, free, hull, kindOf, laid, mid, slack, thread, turnOf } from '../layout.js'
 import { picturesOf } from './reader.js'
 import { G, calm, change, choosePicture, cls, givenIn, shrunk, step, touch, ui, undo, wrong } from './state.js'
 import { EASE, SPRING, move, settled, swallow, way } from './ways.js'
-import { Write, atHand } from './write.js'
+import { Over, Write, atHand } from './write.js'
 import { Icon, SHAPES, Sticker, TONES, choose, tones } from './signs.js'
 import { called, nameOf } from '../words.js'
 import { STICKERS } from '../graph.js'
@@ -23,6 +23,8 @@ function Desk({ at, under, lifted }) {
     [joins, setJoins] = useState(''),
     [away, setAway] = useState(false),
     [grown, setGrown] = useState(),
+    // What is being written, as far as it has another size than before.
+    [run, setRun] = useState(''),
     [, again] = useState(0)
   const seen = useRef(),
     from = useRef(new Map()),
@@ -66,6 +68,31 @@ function Desk({ at, under, lifted }) {
     )
   const now = useRef()
   now.current = { things, lines, L, wide, at, under, edit, draft, fan, bar, lead, picks, joins, W, H, narrow }
+  /** Words without a paper are as large while one writes them as they will be. */
+  const HINT = touch ? 'Write or paste' : 'Write'
+  const runs = (text, s = 1) => {
+    const { w, size } = sizeOfWords(text?.trim() || HINT)
+    return { w: w * s + 8, size: size * s, large: size > 30 }
+  }
+  const longer = text => setRun(was => (sizeOfWords(was || HINT).w === sizeOfWords(text.trim() || HINT).w ? was : text))
+  /** How they stand there: never wider than the screen. */
+  const running = (text, s) => {
+    const is = runs(text, s)
+    return { width: `${is.w}px`, '--size': `${is.size}px`, '--wide': (W - 24) / is.w }
+  }
+  // A few words are large. When they become many they shrink, and one sees how.
+  const inked = draft
+      ? draft.c === LOOSE && runs(run).size
+      : edit && G.papers.get(edit)?.c === LOOSE && runs(run || G.papers.get(edit).text).size,
+    ink = useRef()
+  useLayoutEffect(() => {
+    const was = ink.current
+    ink.current = inked
+    if (was && inked && was !== inked && !calm())
+      stage.current
+        .querySelector('.writes .write')
+        ?.animate([{ transform: `scale(${was / inked})` }, { transform: 'none' }], { duration: 220, easing: EASE })
+  }, [inked])
   /** A point on the screen, on the board. */
   const spot = (x, y) => {
     const r = desk.current.getBoundingClientRect(),
@@ -481,7 +508,11 @@ function Desk({ at, under, lifted }) {
     settle()
     const t = { ...asThing({ id: '', text, ...more }), inside: [] },
       s = sizeOf(t),
-      p = near?.sure ? { x: Math.round(near.x - s.w / 2), y: Math.round(near.y - s.h / 2) } : room(s.w, s.h, near)
+      p = near?.at
+        ? { x: Math.round(near.at.x), y: Math.round(near.at.y) }
+        : near?.sure
+          ? { x: Math.round(near.x - s.w / 2), y: Math.round(near.y - s.h / 2) }
+          : room(s.w, s.h, near)
     return G.add({ text, board, in: over(), ...p, ...more })
   }
   const news = (...l) => {
@@ -491,8 +522,10 @@ function Desk({ at, under, lifted }) {
   }
   /** Something new, where one is looking or where one has pointed. by: with what it will be joined. */
   const begin = (p, text = '', by, c) => {
-    const s = p ? { x: p.x - NOTE / 2, y: p.y - NOTE / 2 } : room(NOTE, NOTE)
+    // Words begin right under the finger, a note lies around it.
+    const s = p ? (c === LOOSE ? { x: p.x - 14, y: p.y - 27 } : { x: p.x - NOTE / 2, y: p.y - NOTE / 2 }) : room(NOTE, NOTE)
     typed.current = text
+    setRun(text)
     setBar()
     setPicks([])
     shut(true)
@@ -514,11 +547,17 @@ function Desk({ at, under, lifted }) {
       setDraft()
       return
     }
-    const p = put(t, { x: d.x + NOTE / 2, y: d.y + NOTE / 2, sure: true }, d.c && { c: d.c }),
+    const p = put(t, d.c === LOOSE ? { at: d } : { x: d.x + NOTE / 2, y: d.y + NOTE / 2, sure: true }, d.c && { c: d.c }),
       l = d.by && G.papers.has(d.by) && G.join(d.by, p.id)
     news(p, ...(l ? [l] : []))
     if (e) from.current.set(p.id, e.getBoundingClientRect())
     if (l) web.current.bends.set(l.id, web.current.bends.get('draft') ?? slack(L[d.by], d))
+    // On a small screen they can be wider than what one sees of the board.
+    if (d.c === LOOSE) {
+      const { w } = sizeOfWords(t),
+        k = Math.min(cam.current.k, (W - 24) / w)
+      if (k < cam.current.k) glide({ k, x: 12 - d.x * k, y: cam.current.y + d.y * (cam.current.k - k) }, 380)
+    }
     // Tab goes on with another one, joined with this one.
     setDraft(
       more && !touch
@@ -543,8 +582,58 @@ function Desk({ at, under, lifted }) {
       } catch {
         ui.say('That is no picture this browser can read')
       }
-    if (l.length) news(...l)
+    if (!l.length) return
+    news(...l)
+    setTimeout(() => shown(l.at(-1).id), 60)
   }
+  /** Moves the board just so far that all of something can be seen. */
+  const shown = id => {
+    const b = now.current.L[id],
+      c = cam.current,
+      { W, H } = now.current,
+      by = (a, size, from, to) => (a < from || size > to - from ? a - from : a + size > to ? a + size - to : 0)
+    if (b) ui.nudge(by(b.x * c.k + c.x, b.w * c.k, 16, W - 16), by(b.y * c.k + c.y, b.h * c.k, top + 8, H - 24), 380)
+  }
+  /** A picture given while one writes lies beside it, or in its place when there is nothing written yet. */
+  const beside = files => {
+    const { edit, L } = now.current,
+      e = stage.current.querySelector('.writes'),
+      r = e.querySelector('.lies').getBoundingClientRect(),
+      a = spot(r.left, r.top),
+      b = spot(r.right, r.bottom),
+      empty = !edit && !e.querySelector('.ProseMirror').textContent.trim(),
+      x = edit ? L[edit].x + L[edit].w / 2 : (a.x + b.x) / 2
+    document.activeElement?.blur()
+    void pictures(files, { x, y: empty ? a.y + 60 : b.y + 150 })
+  }
+  /** What was copied somewhere else. Only a page that came over https may ask for it, and otherwise the finger does: held where one writes, it offers to paste. */
+  const pasted = async p => {
+    if (!navigator.clipboard?.read) {
+      begin(p, '', undefined, LOOSE)
+      return
+    }
+    try {
+      const l = await navigator.clipboard.read(),
+        pics = l.flatMap(i =>
+          i.types
+            .filter(t => t.startsWith('image/'))
+            .slice(0, 1)
+            .map(t => i.getType(t)),
+        )
+      if (pics.length) {
+        await pictures(await Promise.all(pics), p)
+        return
+      }
+      const i = l.find(i => i.types.includes('text/plain')),
+        words = i && (await (await i.getType('text/plain')).text()).trim()
+      if (words) news(put(words, p && { ...p, sure: true }, plainly(words)))
+      else ui.say('There is nothing to paste')
+    } catch {
+      ui.say('There is nothing to paste')
+    }
+  }
+  /** With a finger words are only words, with nothing under them, if they are not a whole page. */
+  const plainly = text => (touch && kindOf({ text }) === 'note' ? { c: LOOSE } : undefined)
   if (!under)
     Object.assign(ui, {
       make: (what, p, c) => {
@@ -567,6 +656,7 @@ function Desk({ at, under, lifted }) {
             { name: 'Only words', sign: 'words', go: () => ui.make('note', p, LOOSE) },
             { name: 'Paper', sign: 'paper', go: () => ui.make('paper', p) },
             { name: 'Picture', sign: 'picture', go: () => ui.make('picture', p) },
+            ...(touch ? [{ name: 'Paste', sign: 'paste', go: () => void pasted(p) }] : []),
           ],
           e => {
             atHand(e, at ?? new DOMRect(x, y - 6, 0, 12), !at)
@@ -574,10 +664,9 @@ function Desk({ at, under, lifted }) {
           },
         )
       },
-      nudge: dy => {
+      nudge: (dx, dy, ms = 140) => {
         const c = cam.current
-        cam.current = { ...c, y: c.y - dy }
-        show()
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) glide({ ...c, x: c.x - dx, y: c.y - dy }, ms)
       },
     })
   ui.cam = () => cam.current
@@ -1132,7 +1221,7 @@ function Desk({ at, under, lifted }) {
     if (t && performance.now() - t.at < 330 && Math.hypot(t.x - e.clientX, t.y - e.clientY) < 28) {
       tap.current = undefined
       born.current = performance.now()
-      begin(spot(e.clientX, e.clientY))
+      begin(spot(e.clientX, e.clientY), '', undefined, LOOSE)
     }
   }
   const click = e => {
@@ -1345,7 +1434,7 @@ function Desk({ at, under, lifted }) {
         void hands.current.pictures(g.pictures)
       } else if (g.words) {
         e.preventDefault()
-        news(hands.current.put(g.words))
+        news(hands.current.put(g.words, undefined, plainly(g.words)))
       }
     }
     addEventListener('keydown', key)
@@ -1514,7 +1603,9 @@ function Desk({ at, under, lifted }) {
     step([...ids.map(id => [id, G.change(id, { in: f.id, x: null, y: null })]), [f.id, { gone: true }]].reverse())
     setTimeout(() => setEdit(f.id), 60)
   }
-  const colour = (ids, c) => step(ids.map(id => [id, G.change(id, { c: c || null, as: '' })]))
+  /** A page has to lie on something: only a note can do without a paper. */
+  const colour = (ids, c) =>
+    step(ids.filter(id => c !== LOOSE || thing(id)?.kind === 'note').map(id => [id, G.change(id, { c: c || null, as: '' })]))
 
   /** The colours, under the note one is writing. */
   const colours = (r, go, c) =>
@@ -1524,13 +1615,15 @@ function Desk({ at, under, lifted }) {
       aimed = aim?.id === t.id && !more.in,
       held = aim?.by === t.id && !more.in,
       writes = edit === t.id && !t.big && !more.in,
-      folder = t.kind === 'folder' && !t.big
-    return html`<div key=${more.key ?? t.id} class=${cls('thing', t.big ? 'paper big' : t.kind, toneOf(p), aimed && 'aimed', held && aim.out && 'as-out', (bar?.id === t.id || joins === t.id) && 'on', picks.includes(t.id) && !more.in && 'picked', lifted === p.id && !more.in && 'lifted', more.in && 'fanned', fan && !fan.over && fan.id === t.id && 'held', writes && !folder && 'writes')} data-id=${t.id} tabindex=${more.in ? -1 : 0} role="button" aria-label=${labelOf(t)}
-      style=${{ left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`, '--turn': `${more.turn ?? (t.kind === 'note' && p.c !== LOOSE ? turnOf(t.id) : 0)}deg`, ...(t.kind === 'note' && { '--bounce': Math.round(6 + Math.abs(turnOf(t.id, 10))) }) }}>
+      folder = t.kind === 'folder' && !t.big,
+      words = writes && t.kind === 'note' && p.c === LOOSE
+    return html`<div key=${more.key ?? t.id} class=${cls('thing', t.big ? 'paper big' : t.kind, toneOf(p), aimed && 'aimed', held && aim.out && 'as-out', (bar?.id === t.id || joins === t.id) && 'on', picks.includes(t.id) && !more.in && 'picked', lifted === p.id && !more.in && 'lifted', more.in && 'fanned', fan && !fan.over && fan.id === t.id && 'held', writes && !folder && 'writes', words && runs(run || p.text).large && 'large')} data-id=${t.id} tabindex=${more.in ? -1 : 0} role="button" aria-label=${labelOf(t)}
+      style=${{ left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px`, '--turn': `${more.turn ?? (t.kind === 'note' && p.c !== LOOSE ? turnOf(t.id) : 0)}deg`, ...(t.kind === 'note' && { '--bounce': Math.round(6 + Math.abs(turnOf(t.id, 10))) }), ...(words && running(run || p.text, p.s)) }}>
       <div class="lies">${
         writes && !folder
-          ? html`<${Write} text=${p.text} short focus onDone=${(text, more) => {
+          ? html`<${Write} text=${p.text} short lines focus onGrow=${longer} onPictures=${beside} onDone=${(text, more) => {
               setEdit('')
+              setRun('')
               if (text !== undefined && text.trim() !== p.text) {
                 if (text.trim()) change(t.id, { text })
                 else takeAway([t.id])
@@ -1611,7 +1704,7 @@ function Desk({ at, under, lifted }) {
             }</div>`,
         )}
       ${things.map(t => Thing(t, L[t.id]))}
-      ${draft && html`<div key="draft" class=${cls('thing note draft writes', toneOf(draft))} style=${{ left: `${draft.x}px`, top: `${draft.y}px`, width: `${NOTE}px`, height: `${NOTE}px`, '--turn': '0deg' }}><div class="lies"><${Write} key=${draft.n ?? 0} text=${typed.current} short focus hint="Think" onDone=${wrote} options=${r => colours(r, c => setDraft(d => d && { ...d, c }), draft.c)} /></div></div>`}
+      ${draft && html`<div key="draft" class=${cls('thing note draft writes', toneOf(draft), draft.c === LOOSE && runs(run).large && 'large')} style=${{ left: `${draft.x}px`, top: `${draft.y}px`, width: `${NOTE}px`, height: `${NOTE}px`, '--turn': '0deg', ...(draft.c === LOOSE && running(run)) }}><div class="lies"><${Write} key=${draft.n ?? 0} text=${typed.current} short lines focus hint=${draft.c === LOOSE ? HINT : ''} onGrow=${longer} onPictures=${beside} onDone=${wrote} options=${r => colours(r, c => setDraft(d => d && { ...d, c }), draft.c)} /></div></div>`}
       ${fan && html`<${Fan} key=${fan.id} fan=${fan} Thing=${Thing} n=${thing(fan.id)?.inside.length ?? 0} onGone=${() => setFan()} />`}
       <svg class="lines ends" width="1" height="1" aria-hidden="true">${[...lines, ...hung].map(End)}${things.filter(t => !lines.some(l => l.a === t.id || l.b === t.id)).map(t => html`<g key=${'p' + t.id} class=${cls('port', bar?.id === t.id && 'on')} data-p=${t.id}><circle /></g>`)}</svg>
       <i ref=${knob} class="knob" />
@@ -1619,7 +1712,7 @@ function Desk({ at, under, lifted }) {
     </div>
     ${
       !things.length && !draft && !under
-        ? html`<div class="empty" style=${{ bottom: `${all - H}px` }}><button onClick=${() => begin()}>What are you thinking about?</button><p>${touch ? 'Press here and write.' : 'Just begin to type, anywhere.'} ${
+        ? html`<div class="empty" style=${{ bottom: `${all - H}px` }}><button onClick=${() => begin(undefined, '', undefined, touch ? LOOSE : undefined)}>What are you thinking about?</button><p>${touch ? 'Press here and write.' : 'Just begin to type, anywhere.'} ${
             G.fresh
               ? html`It is kept under a <a href="#" onClick=${e => {
                   e.preventDefault()
@@ -1634,6 +1727,14 @@ function Desk({ at, under, lifted }) {
       glide(whole(true), 560, false)
     }}><${Icon} is="all" size=${19} /></button>
   </main>
+  ${
+    touch && !under && (draft || (edit && thing(edit)?.kind === 'note'))
+      ? html`<${Over} name="This note">${[LOOSE, 0, 1, 2, 3, 4, 5].map(
+          (c, n) =>
+            html`<button key=${c} style=${{ '--n': n }} class=${`hop swatch c${c}`} aria-label=${TONES[c] ?? 'No paper'} aria-pressed=${((draft ? draft.c : G.papers.get(edit).c) ?? 0) === c} onClick=${() => (draft ? setDraft(d => d && { ...d, c }) : colour([edit], c))}><i /></button>`,
+        )}<button style=${{ '--n': 7 }} class="hop" aria-label="Picture" onClick=${() => void choosePicture(true).then(l => l.length && (stage.current.querySelector('.writes') ? beside(l) : pictures(l)))}><${Icon} is="picture" size=${18} /></button><//>`
+      : null
+  }
   ${
     joins && !under
       ? html`<div class="pill hint">${touch ? 'Now touch the other one' : 'Now the other one'}<button onClick=${() => {

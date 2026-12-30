@@ -151,3 +151,10 @@ test('some things in even rows: none on another, one colour after the other, and
   for (const o of put([m])) is.ok(!over(o, m), 'not on what lies there')
   is.deepEqual(Object.keys(G.even(l.slice(0, 1))), ['n0'])
 })
+
+test('words without a paper stay words, however many they are', () => {
+  const long = 'word '.repeat(90)
+  is.equal(G.kindOf({ text: long }), 'paper')
+  is.equal(G.kindOf({ text: long, c: 9 }), 'note')
+  is.equal(G.kindOf({ text: '![](pic:abc.3x2)', c: 9 }), 'picture')
+})

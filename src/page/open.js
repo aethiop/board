@@ -35,6 +35,20 @@ function Open({ id, closing, onGone }) {
       ghost.remove(),
     )
   }, [])
+  // On a small screen the signs above are out of the way while one reads on, and there again as soon as one goes back a little.
+  const last = useRef(0),
+    aside = on => document.documentElement.toggleAttribute('data-down', on),
+    scrolls = e => {
+      const { scrollTop: y, scrollHeight, clientHeight } = e.currentTarget
+      if (y < 30) aside(false)
+      else if (Math.abs(y - last.current) < 6 || y > scrollHeight - clientHeight) return
+      else aside(y > last.current)
+      last.current = y
+    }
+  useEffect(() => {
+    aside(false)
+    return () => aside(false)
+  }, [closing])
   // Nothing has been written on it: it does not stay.
   useEffect(
     () => () => {
@@ -54,7 +68,7 @@ function Open({ id, closing, onGone }) {
       void grow(el.current, rectOf(id), true).then(onGone)
     }
   }, [closing])
-  return html`<main ref=${el} class=${cls('open', kind, closing && 'closing')} data-open=${id}><div class="scroll"><div class="spread">
+  return html`<main ref=${el} class=${cls('open', kind, closing && 'closing')} data-open=${id}><div class="scroll" onScroll=${scrolls}><div class="spread">
     <article class="page">
       <${Write} page id=${id} text=${p.text} focus=${blank(p.text)} make=${name => add({ text: '## ' + name, in: id })} onFocus=${() => {
         before.current ??= G.papers.get(id).text

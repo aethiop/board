@@ -364,3 +364,35 @@ test('whoever leaves a board can come back, and the others keep it', { skip }, a
   await until(() => f.papers.get(p.id), late)
   is.deepEqual(names(f, n.id), names(g, b.id))
 })
+
+test('a board on which nothing lies yet can be shared, and an agent begins on it', { skip }, async t => {
+  const g = await person(t),
+    b = await g.board({ name: 'Empty' })
+  await g.done()
+  await until(() => g.whole(b.id))
+  const { link } = await g.invite(b.id)
+  await until(() => g.whole(b.id), 1500)
+  const f = await person(t),
+    n = await f.enter(link)
+  await until(() => f.whole(n.id), 3000)
+  const s = await peer(t)
+  is.match(await s.tool('board', { board: link }), /Nothing here yet/)
+  await s.tool('write', { board: link, papers: [{ text: 'Begun by an agent' }] })
+  await until(() => names(g, b.id).join() === 'Begun by an agent' && names(f, n.id).join() === 'Begun by an agent', late)
+})
+
+test('a room in which nobody ever said that it is empty opens as well', { skip }, async t => {
+  const g = await person(t),
+    b = await g.board({ name: 'Old' })
+  await g.done()
+  const { link } = await g.invite(b.id),
+    { share } = g.boards.get(b.id)
+  await until(() => g.whole(b.id), 1500)
+  // As it was made by an earlier version: a room with a name and nothing else.
+  const bare = { room: G.newRoom().room, key: share.key }
+  await G.ask('PUT', bare, '', { pub: share.pair.pub })
+  const f = await person(t)
+  await f.board({ id: 'old', name: 'Old', share: { ...bare, me: share.me, pair: share.pair } })
+  await until(() => f.whole('old'), 3000)
+  is.ok(link)
+})
