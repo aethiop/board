@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": { "board": "board.js" },
+  "files": ["board.js", "index.html", "style.css", "sw.js", "llms.txt", "src", "server"],
   "engines": { "node": ">=24" },
   "repository": "github:aethiop/board",
   "scripts": {
