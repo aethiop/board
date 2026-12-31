@@ -2,7 +2,7 @@ import { G, add, cls, step, touch, ui } from './state.js'
 import { html, useEffect, useLayoutEffect, useRef, useState } from './lib.js'
 import { kindOf, turnOf } from '../layout.js'
 import { grow, rectOf, swap, way } from './ways.js'
-import { blank } from './reader.js'
+import { blank, viewPicture } from './reader.js'
 import { Marks, Write } from './write.js'
 import { Inner, asThing, labelOf, toneOf } from './things.js'
 import { SHAPES, Sticker } from './signs.js'
@@ -81,7 +81,7 @@ function Open({ id, closing, onGone }) {
       }} />
     </article>
     <div class="under">
-      <section class="sheets">${kids.map(asThing).map(t => html`<button key=${t.id} class=${cls('thing', t.kind, toneOf(t.p))} data-id=${t.id} aria-label=${labelOf(t)} style=${{ '--turn': `${t.kind === 'note' ? turnOf(t.id) : 0}deg` }} onClick=${() => ui.to(t.id)}><div class="lies"><${Inner} t=${t} w=${150} high=${200} /></div>${t.p.m && SHAPES[t.p.m] ? html`<${Sticker} is=${t.p.m} />` : null}</button>`)}</section>
+      <section class="sheets">${kids.map(asThing).map(t => html`<button key=${t.id} class=${cls('thing', t.kind, toneOf(t.p))} data-id=${t.id} aria-label=${labelOf(t)} style=${{ '--turn': `${t.kind === 'note' ? turnOf(t.id) : 0}deg` }} onClick=${e => viewPicture(e.target, t.p) || ui.to(t.id)}><div class="lies"><${Inner} t=${t} w=${150} high=${200} /></div>${t.p.m && SHAPES[t.p.m] ? html`<${Sticker} is=${t.p.m} />` : null}</button>`)}</section>
       ${others.length > 0 && html`<section class="leads"><h4>Joined with</h4>${others.map(l => html`<button key=${l.paper.id} data-id=${l.paper.id} onClick=${() => ui.to(l.paper.id, true)}><b>${nameOf(l.paper.text) || 'Picture'}</b>${l.says && html`<span>${l.says}</span>`}</button>`)}</section>`}
     </div>
   </div></div>${writing && touch && html`<${Marks} />`}</main>`

@@ -1,7 +1,7 @@
 import { html, useEffect, useLayoutEffect, useRef, useState } from './lib.js'
 import { Inner, LOOSE, NOTE, asThing, homeOf, labelOf, leadOf, linesOn, sizeOf, sizeOfWords, thingsOn, toneOf } from './things.js'
 import { GAP, even, free, hull, kindOf, laid, mid, slack, thread, turnOf } from '../layout.js'
-import { picturesOf } from './reader.js'
+import { picturesOf, viewPicture } from './reader.js'
 import { G, calm, change, choosePicture, cls, givenIn, shrunk, step, touch, ui, undo, wrong } from './state.js'
 import { EASE, SPRING, move, settled, swallow, way } from './ways.js'
 import { Over, Write, atHand } from './write.js'
@@ -682,10 +682,11 @@ function Desk({ at, under, lifted }) {
   }
 
   /* ---- opening ---- */
-  const open = t => {
+  const open = (t, target) => {
     setBar()
     setPicks([])
     shut(true)
+    if (viewPicture(target, t.p)) return
     if (t.kind === 'folder' && !t.big) ui.go({ desk: t.id })
     else if (t.kind === 'note') setEdit(t.id)
     else ui.go({ open: t.p.id })
@@ -1252,6 +1253,10 @@ function Desk({ at, under, lifted }) {
       const i = now.current.fan.items.find(i => i.t.id === n.dataset.id),
         folder = now.current.fan.id
       if (!i) return
+      if (viewPicture(e.target, i.t.p)) {
+        shut(true)
+        return
+      }
       if (i.t.part) ui.go({ desk: folder })
       else if (i.t.kind === 'folder') ui.go({ desk: i.t.id })
       else if (i.t.kind === 'note') {
@@ -1273,7 +1278,7 @@ function Desk({ at, under, lifted }) {
       if (!t.fixed) setPicks(l => (l.includes(t.id) ? l.filter(x => x !== t.id) : [...l, t.id]))
       return
     }
-    open(t)
+    open(t, e.target)
   }
   const wheel = e => {
     if (e.target.closest('.offers')) return
@@ -1388,7 +1393,7 @@ function Desk({ at, under, lifted }) {
         if (now.current.joins) {
           joined(now.current.joins, t.id)
           setJoins('')
-        } else open(t)
+        } else open(t, t.kind === 'picture' ? el(t.id)?.querySelector('.photo') : null)
       } else if ((e.key === 'Backspace' || e.key === 'Delete') && (picks.length || (t && !t.fixed))) {
         e.preventDefault()
         takeAway(picks.length ? picks : [t.id])

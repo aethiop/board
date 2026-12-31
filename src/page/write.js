@@ -14,7 +14,7 @@ import { clean, nameOf } from '../words.js'
 import { G, calm, choosePicture, cls, givenIn, leaving, shrunk, touch, ui } from './state.js'
 import { kindOf } from '../layout.js'
 import { cellAt, header, inTable } from './table.js'
-import { blank, show } from './reader.js'
+import { blank, show, viewPicture } from './reader.js'
 
 /* ---- writing: it is Markdown when it is kept, and looks like what it will be while one writes ---- */
 const pen = {},
@@ -402,6 +402,27 @@ function Write(props) {
                 dom.height = m[3]
                 dom.dataset.pic = m[1]
                 show(dom, m[1])
+                if (page && !node.marks.some(mark => mark.type.name === 'link')) {
+                  dom.tabIndex = 0
+                  dom.setAttribute('role', 'button')
+                  dom.setAttribute('aria-haspopup', 'dialog')
+                  dom.setAttribute('aria-label', dom.alt ? 'Open picture, ' + dom.alt : 'Open picture')
+                  // Leave Shift with the editor for selecting the picture along with the surrounding text.
+                  dom.onmousedown = e => {
+                    if (e.button === 0 && !e.shiftKey) e.preventDefault()
+                  }
+                  dom.onclick = e => {
+                    if (!e.shiftKey) viewPicture(dom)
+                  }
+                  dom.onkeydown = e => {
+                    if (e.key === 'Tab') e.stopPropagation()
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      viewPicture(dom)
+                    }
+                  }
+                }
               }
               return { dom }
             },
@@ -483,6 +504,7 @@ function Write(props) {
                 }
                 return true
               }
+              if (page && editor.view.dom.querySelector('img[aria-haspopup]')) return false
               if (!page) done(true)
               return true
             },

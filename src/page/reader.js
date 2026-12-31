@@ -1,4 +1,4 @@
-import { G } from './state.js'
+import { G, ui } from './state.js'
 import { html, useLayoutEffect, useMemo, useRef } from './lib.js'
 import { PICTURE, parts } from '../words.js'
 import { Marked } from 'marked'
@@ -116,4 +116,16 @@ const blank = text => !/[\p{L}\p{N}\p{S}]|!\[/u.test(text)
 const picturesOf = text => [...text.matchAll(PICTURE)].map(m => ({ alt: m[1], id: m[2], w: +m[3], h: +m[4] }))
 const md = reader(Marked)
 
-export { safe, reader, shown, show, inked, Text, Picture, blank, picturesOf, md }
+/** A small sheet may show only the first few pictures. On an open paper use what is in the editor, including fresh edits. */
+function viewPicture(img, paper) {
+  if (!img?.matches('img[data-pic]') || img.closest('a')) return false
+  const images = [...(img.closest('.text')?.querySelectorAll('img[data-pic]') ?? [])],
+    pictures = paper ? picturesOf(paper.text) : images.map(i => ({ id: i.dataset.pic, alt: i.alt })),
+    index = images.indexOf(img),
+    at = pictures[index]?.id === img.dataset.pic ? index : pictures.findIndex(p => p.id === img.dataset.pic)
+  if (at < 0) return false
+  ui.panel('picture', { pictures, at, paper: paper?.id, from: img.getBoundingClientRect() })
+  return true
+}
+
+export { safe, reader, shown, show, inked, Text, Picture, blank, picturesOf, viewPicture, md }

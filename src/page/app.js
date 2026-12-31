@@ -8,6 +8,7 @@ import { keys } from './keys.js'
 import { nameOf } from '../words.js'
 import { Desk } from './desk.js'
 import { Open } from './open.js'
+import { Viewer } from './viewer.js'
 import { Find } from './find.js'
 import { Key } from './key.js'
 import { Faces, Share } from './share.js'
@@ -160,6 +161,7 @@ function App() {
   useEffect(
     () =>
       twice.on(on => {
+        if (on.closest?.('dialog')) return
         if (ui.row) ui.row()
         else ui.options(on)
       }),
@@ -225,6 +227,7 @@ function App() {
     ${there && html`<${Desk} key=${at.board + '/' + at.desk} at=${at} under=${!!at.open} lifted=${open} />`}
     ${there && open && G.papers.has(open) && html`<${Open} key=${open} id=${open} closing=${closing} onGone=${() => setOpen('')} />`}
     <${Head} at=${at} board=${board ?? (known && !G.boards.size ? { name: 'My board' } : undefined)} off=${off} panel=${panel} />
+    ${panel === 'picture' && html`<${Viewer} ...${looks.current} />`}
     ${panel === 'find' && html`<${Find} at=${at} words=${looks.current} />`}${panel === 'key' && html`<${Key} />`}${panel === 'share' && board && html`<${Share} key=${at.board} id=${at.board} />`}${panel === 'keys' && html`<${Keys} />`}
     <div class=${cls('toast', toast?.on && 'on')} role="status">${toast?.text}${
       toast?.back &&

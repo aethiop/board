@@ -151,7 +151,7 @@ const Inner = ({ t, w, high, onName }) =>
   t.kind === 'folder' && !t.big
     ? html`<${Folder} p=${t.p} inside=${t.inside} onName=${onName} />`
     : t.kind === 'picture' && t.pic
-      ? html`<${Picture} class="photo" id=${t.pic.id} alt=${t.pic.alt} />`
+      ? html`<${Picture} class="photo" id=${t.pic.id} data-pic=${t.pic.id} alt=${t.pic.alt} />`
       : t.kind === 'note'
         ? html`<${Slip} p=${t.p} />`
         : html`<${Sheet} p=${t.p} w=${w} high=${high} />`
