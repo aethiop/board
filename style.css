@@ -1966,8 +1966,8 @@ li[data-checked] input {
 }
 .me {
   position: absolute;
-  right: 18px;
-  top: 21px;
+  right: 24px;
+  top: 24px;
   animation: shows 0.3s;
 }
 .key .me {
@@ -1995,6 +1995,8 @@ li[data-checked] input {
 }
 .guests {
   display: grid;
+  /* A long name gives way, and not the panel. */
+  grid-template-columns: minmax(0, 1fr);
   margin: -6px -11px 8px -12px;
   padding-right: 0;
   overflow: hidden auto;
@@ -2014,6 +2016,15 @@ li[data-checked] input {
   width: auto;
   min-width: 0;
   padding: 0 12px;
+}
+.guest small {
+  flex: none;
+  max-width: none;
+  padding-left: 4px;
+}
+/* The list is cut at its edge, so the ring lies inside. */
+.guest button:focus-visible {
+  outline-offset: -2px;
 }
 .guest .back {
   flex: none;
@@ -2057,6 +2068,14 @@ li[data-checked] input {
     width: 152px;
   }
 }
+@supports (field-sizing: content) {
+  .panel .me input {
+    field-sizing: content;
+    width: auto;
+    min-width: 48px;
+    max-width: 170px;
+  }
+}
 @media (max-width: 700px) {
   header:not(.reading) .where {
     max-width: calc(100vw - 190px);
@@ -2065,8 +2084,8 @@ li[data-checked] input {
     max-width: calc(100vw - 236px);
   }
   .me {
-    right: 14px;
-    top: 17px;
+    right: 20px;
+    top: 20px;
   }
 }
 

@@ -45,7 +45,7 @@ function Link({ link, onBack }) {
     }
   }
   return html`<div class=${cls('guest', gone && 'gone')}>
-    <button class="row" title="Copy the link" onClick=${() => copy(link.link, 'Copied')}><${Icon} is="link" size=${17} /><span>${link.name || 'New link'}</span><small>${link.here ? 'Here now' : link.seen ? ago(link.seen) : 'Not opened yet'}</small></button>
+    <button class="row" title="Copy the link" onClick=${() => copy(link.link, 'Copied')}><${Icon} is="link" size=${17} /><span>${link.name || 'New link'}</span><small>${link.here ? 'Here now' : link.seen ? ago(link.seen) : 'Not opened'}</small></button>
     <${Sure} class="back" name="Take back" really="Really?" go=${back} />
   </div>`
 }
