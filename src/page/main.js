@@ -10,6 +10,9 @@ import { leaving, news, peer, setG } from './state.js'
 
 /** The page came from a computer of one's own, and not from the site. */
 const own = document.documentElement.hasAttribute('data-peer')
+// ariob.org/board/paper is the same as ariob.org/#/board/paper.
+if (location.pathname !== '/' && !location.pathname.includes('.'))
+  history.replaceState(null, '', '/' + (location.hash || '#' + location.pathname))
 const hash = location.hash
 
 /** GUN and SEA, exactly those that were looked at. */

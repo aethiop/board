@@ -90,13 +90,13 @@ A few words are a note. Text with a heading is a paper. Whatever has something i
 
 ## Pictures
 
-Click or tap a picture on the board or in a paper to see it in full. Tap a detail to enlarge it, then drag to look around. Pinch, scroll or use the zoom buttons for a closer look. The arrows move between pictures in the same paper.
+Click or tap a picture on the board or in an open paper to see it in full. A paper with a picture on its front opens as a paper. Tap a detail to enlarge it, then drag to look around. Pinch, scroll or use the zoom buttons for a closer look. The arrows move between pictures in the same paper.
 
 Press Escape, click outside the picture or use the close button to return to the same spot. The paper button opens the sheet behind a thumbnail. In the editor, hold Shift as you click to select a picture along with the text.
 
 ## On a paper
 
-Shift twice, or space on an empty line, brings a row of signs in the line itself: headings, lists, tick box, quote, picture, table, line, code. `/` does the same and finds one by its name. Marking a few words brings the marks. Markdown works as one types it, and there is nothing a Markdown file could not hold. In a table a small bar adds and removes rows and columns. Tab goes to the next cell, Enter to the one below, and both make a new row at the end. `[[` leads to another paper or begins a new one, which is a thin line on the board. `#word` is a tag. Under a paper stands what lies in it and what it is joined with.
+Shift twice, or space on an empty line, brings a row of signs in the line itself: headings, lists, tick box, quote, picture, table, line, code. `/` does the same and finds one by its name. Marking a few words brings the marks. Markdown works as one types it, and there is nothing a Markdown file could not hold. In a table a small bar adds and removes rows and columns. Tab goes to the next cell, Enter to the one below, and both make a new row at the end. `[[` leads to another paper or begins a new one, which is a thin line on the board. `#word` is a tag. A link can also lead to a place on a board, by its address: `#/board/paper`, and as a path it is the same. Under a paper stands what lies in it and what it is joined with.
 
 ## A relay of your own
 

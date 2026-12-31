@@ -1,14 +1,12 @@
 import { G, calm } from './state.js'
+import { routeIn } from './address.js'
 
 /** What goes from one view to the next: where things were seen last, where to land, what to look at. */
 const way = {}
 /* ---- the way around: #/board/folder/open ---- */
 /** Under this name stands the board one looked at last, for each key its own. */
 const LAST = () => 'graph.last.' + G.pair.pub.slice(0, 12)
-function routeOf() {
-  const [, board = '', desk = '', open = ''] = location.hash.split('/').map(decodeURIComponent)
-  return { board, desk: desk === '-' ? '' : desk, open }
-}
+const routeOf = () => routeIn(location.hash)
 const firstBoard = () => {
   const last = localStorage.getItem(LAST()),
     l = [...G.boards.keys()]

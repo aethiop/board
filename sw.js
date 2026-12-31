@@ -30,7 +30,7 @@ addEventListener('fetch', e => {
   if (q.method !== 'GET') return
   const own = url.origin === location.origin,
     what = own
-      ? q.mode === 'navigate' && url.pathname === '/'
+      ? q.mode === 'navigate' && !url.pathname.includes('.')
         ? '/'
         : PAGE.includes(url.pathname) && url.pathname
       : LIBS.includes(url.href) && url.href

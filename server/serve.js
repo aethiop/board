@@ -128,10 +128,11 @@ async function serve({ port, dir }) {
       const url = q.url.replace(/^\/+/, '/'),
         path = url.split('?')[0]
       if (q.method === 'GET' || q.method === 'HEAD') {
-        if (path === '/') {
+        const whole = () => {
           const p = page()
           return send(200, 'text/html; charset=utf-8', p, { 'content-security-policy': rules(p, q.headers.host) })
         }
+        if (path === '/') return whole()
         if (typeOf(path)) return send(200, typeOf(path), path.startsWith('/icons/') ? readFileSync(join(ROOT, path)) : file(path))
         // Whether agents are in: only that, and to nobody the key itself.
         if (path === '/about') return json({ pub: mine?.pair.pub, here: here(q), names })
@@ -141,6 +142,8 @@ async function serve({ port, dir }) {
           return send(200, path.endsWith('.woff2') ? 'font/woff2' : 'text/javascript; charset=utf-8', b, {
             'cache-control': 'private, max-age=604800',
           })
+        // A place on a board, written as a path: the page itself finds its way there.
+        if (q.headers['sec-fetch-mode'] === 'navigate' && !path.includes('.')) return whole()
         return send(404, 'text/plain', 'Nothing here')
       }
       if (q.method !== 'POST') return send(405, 'text/plain', 'No')

@@ -569,14 +569,9 @@ function Write(props) {
             tag = e.target.closest('.tag'),
             to = a?.getAttribute('href') ?? ''
           if (!v.state.selection.empty) return false
-          if (to[0] === '#') {
+          if (to) {
             tell()
-            ui.to(to.slice(1), true)
-            return true
-          }
-          if (/^https?:/.test(to)) {
-            open(to, '_blank', 'noopener,noreferrer')
-            return true
+            if (ui.follow(to)) return true
           }
           if (tag && page) {
             ui.panel('find', tag.textContent)

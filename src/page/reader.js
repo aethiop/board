@@ -1,5 +1,6 @@
 import { G, ui } from './state.js'
 import { html, useLayoutEffect, useMemo, useRef } from './lib.js'
+import { kindOf } from '../layout.js'
 import { PICTURE, parts } from '../words.js'
 import { Marked } from 'marked'
 
@@ -116,9 +117,13 @@ const blank = text => !/[\p{L}\p{N}\p{S}]|!\[/u.test(text)
 const picturesOf = text => [...text.matchAll(PICTURE)].map(m => ({ alt: m[1], id: m[2], w: +m[3], h: +m[4] }))
 const md = reader(Marked)
 
-/** A small sheet may show only the first few pictures. On an open paper use what is in the editor, including fresh edits. */
+/**
+ * What is only a picture opens in full. A paper or a folder with one on its front opens as what it is, and there its pictures do.
+ * On an open paper use what is in the editor, including fresh edits.
+ */
 function viewPicture(img, paper) {
   if (!img?.matches('img[data-pic]') || img.closest('a')) return false
+  if (paper && kindOf(paper, G.inside(paper.id)) !== 'picture') return false
   const images = [...(img.closest('.text')?.querySelectorAll('img[data-pic]') ?? [])],
     pictures = paper ? picturesOf(paper.text) : images.map(i => ({ id: i.dataset.pic, alt: i.alt })),
     index = images.indexOf(img),

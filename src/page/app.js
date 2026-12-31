@@ -6,6 +6,7 @@ import { homeOf, leadOf } from './things.js'
 import { pen } from './write.js'
 import { keys } from './keys.js'
 import { nameOf } from '../words.js'
+import { leads } from './address.js'
 import { Desk } from './desk.js'
 import { Open } from './open.js'
 import { Viewer } from './viewer.js'
@@ -32,7 +33,9 @@ function App() {
     now = useRef(at),
     looks = useRef(),
     lay = useRef(''),
-    timer = useRef(0)
+    timer = useRef(0),
+    /** One came by an address, and it was not yet looked at what lies there. */
+    asked = useRef(true)
   now.current = at
   /** The paper that lies open, and whether it is just being closed. */
   const [open, setOpen] = useState(at.open),
@@ -57,6 +60,12 @@ function App() {
     if (to.open) setOpen(to.open)
     setPanel('')
   }
+  const come = () => {
+    came.length = 0
+    asked.current = true
+    const to = routeOf()
+    arrive({ ...to, board: to.board || (G.papers.get(to.open)?.board ?? firstBoard()) })
+  }
   Object.assign(ui, {
     go(to, instead) {
       const was = now.current,
@@ -64,10 +73,11 @@ function App() {
         s = hashOf(next)
       if (was.open && next.open && was.open !== next.open) came.push(was)
       if (s !== location.hash) history[instead ? 'replaceState' : 'pushState'](null, '', s)
+      asked.current = false
       arrive(next)
     },
     /** To something, wherever it is: into a folder, to a note on its board, or to a paper, open. page: a folder's own paper, too. */
-    to(id, page) {
+    to(id, page, instead) {
       const p = G.papers.get(id)
       if (!p || !G.alive(p)) {
         ui.say('That paper is not there any more')
@@ -75,11 +85,21 @@ function App() {
       }
       const kind = kindOf(p, G.inside(id)),
         at = { board: p.board, desk: homeOf(p) }
-      if (kind === 'folder' && !page && leadOf(p.board)?.id !== id) ui.go({ board: p.board, desk: id, open: '' })
+      if (kind === 'folder' && !page && leadOf(p.board)?.id !== id) ui.go({ board: p.board, desk: id, open: '' }, instead)
       else if (kind === 'note') {
         way.gaze = id
-        ui.go({ ...at, open: '' })
-      } else ui.go({ ...at, open: id })
+        ui.go({ ...at, open: '' }, instead)
+      } else ui.go({ ...at, open: id }, instead)
+    },
+    /** Along a link, inside if it can be. */
+    follow(href) {
+      const to = leads(href, b => G.boards.has(b))
+      if (to?.paper) ui.to(to.paper, true)
+      else if (to?.hash) {
+        if (to.hash !== location.hash) history.pushState(null, '', to.hash)
+        come()
+      } else if (to) window.open(to.out, '_blank', 'noopener,noreferrer')
+      return !!to
     },
     up() {
       const { open, desk } = now.current,
@@ -126,9 +146,7 @@ function App() {
           location.reload()
           return
         }
-        came.length = 0
-        const to = routeOf()
-        arrive({ ...to, board: to.board || firstBoard() })
+        come()
       }),
     [],
   )
@@ -191,6 +209,16 @@ function App() {
   const board = G.boards.get(at.board),
     whole = G.whole(at.board)
   useEffect(() => {
+    // An address may name a paper where a folder would stand, or a paper and nothing else.
+    const id = at.open || at.desk,
+      p = asked.current && G.papers.get(id)
+    if (p && G.alive(p) && G.whole(p.board)) {
+      asked.current = false
+      if (at.open ? !at.board : p.board === at.board && !G.inside(id).length) {
+        ui.to(id, !!at.open, true)
+        return
+      }
+    }
     if (whole && at.desk && !G.alive(G.papers.get(at.desk))) ui.go({ desk: '' }, true)
     if (whole && at.open && !G.alive(G.papers.get(at.open))) ui.go({ open: '' }, true)
     if (known && (!at.board || (G.ready() && G.boards.size && !board)))

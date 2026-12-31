@@ -671,6 +671,10 @@ main + .bar {
 .slip a {
   pointer-events: none;
 }
+/* On the board a link leads somewhere once it can be read: click in desk.js. */
+.desk .thing :is(.sheet, .slip) a {
+  pointer-events: auto;
+}
 .sheet .text {
   font-size: 20px;
 }

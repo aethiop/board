@@ -1227,11 +1227,9 @@ function Desk({ at, under, lifted }) {
   }
   const click = e => {
     if (hold.skip || e.target.closest('.write, .more, .pill, .away, input')) return
-    const link = e.target.closest('a')
-    if (link && !link.target) {
-      e.preventDefault()
-      return
-    }
+    const link = document.elementFromPoint(e.clientX, e.clientY)?.closest('.desk a')
+    if (link) e.preventDefault()
+    if (link && !link.closest('.thing')) return
     const n = e.target.closest('.thing'),
       line = e.target.closest('.hit, .word')
     if (!n && !line) {
@@ -1278,6 +1276,8 @@ function Desk({ at, under, lifted }) {
       if (!t.fixed) setPicks(l => (l.includes(t.id) ? l.filter(x => x !== t.id) : [...l, t.id]))
       return
     }
+    // A link on it is one as soon as one can read it. Seen from afar it is part of the whole.
+    if (link && link.getClientRects()[0]?.height >= 14 && ui.follow(link.getAttribute('href'))) return
     open(t, e.target)
   }
   const wheel = e => {

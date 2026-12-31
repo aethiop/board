@@ -76,6 +76,8 @@ writeFileSync(
   join(out, 'vercel.json'),
   JSON.stringify(
     {
+      // A place on a board, written as a path: the page itself finds its way there.
+      rewrites: [{ source: '/:place((?!.*\\.).+)', destination: '/index.html' }],
       headers: [
         { source: '/(.*)', headers: Object.entries(headers).map(([key, value]) => ({ key, value })) },
         { source: '/sw.js', headers: [{ key: 'cache-control', value: 'no-cache' }] },
