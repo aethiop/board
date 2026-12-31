@@ -471,6 +471,14 @@ function place({ gun, SEA, atoms, pair, board: only, room }, { state, tell, draw
     while (busy.size) await Promise.all([...busy])
   }
 
+  /** Which pictures are waited for, and when a peer was last met. */
+  const waited = new Map()
+  let met = 0
+  root.on('hi', function (peer) {
+    met = Date.now()
+    this.to.next(peer)
+  })
+
   return {
     pair,
     soul,
@@ -498,15 +506,24 @@ function place({ gun, SEA, atoms, pair, board: only, room }, { state, tell, draw
     draw(id, go) {
       let over = false,
         e
+      waited.set(id, (waited.get(id) ?? 0) + 1)
       const stop = () => {
         if (over) return
         over = true
         e?.off()
-        setTimeout(() => {
-          const s = soul('pic/' + id)
-          delete root.next[s]
-          delete root.graph[s]
-        })
+        waited.set(id, waited.get(id) - 1)
+        // Whenever a peer is there again GUN walks through all it listens to, and stumbles over what is gone by then. So it is let through first.
+        const forget = () => {
+          const left = met + 4000 - Date.now()
+          if (left > 0) setTimeout(forget, left)
+          else if (!waited.get(id)) {
+            waited.delete(id)
+            const s = soul('pic/' + id)
+            delete root.next[s]
+            delete root.graph[s]
+          }
+        }
+        setTimeout(forget)
       }
       node('pic/' + id)
         .get('is')
